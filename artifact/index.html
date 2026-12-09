@@ -7,7 +7,7 @@
 <link rel="artifact-thumbnail" href="thumb.png">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <meta property="og:description" content="Upload a paper; blind reader agents (student, early faculty, field expert), an editor and a reviewer tell you who can actually follow it.">
-<meta name="claude:search" content="A paper readability evaluator. Upload a research paper as PDF or text and a pipeline of Claude agents reviews it (an AIRSHIP Lab project): a peer reviewer judges the science, an editor judges the writing, and three blind readers (student, early faculty, field expert) score how understandable it is. Clicking an audience opens a primer where lecturer agents teach the background that reader needs. Shared counters show how many papers have been analysed.">
+<meta name="claude:search" content="A paper readability evaluator. Upload a research paper as PDF or text and a pipeline of Claude agents reviews it (an AIRSHIP Lab initiative): a peer reviewer judges the science, an editor judges the writing, and three blind readers (student, early faculty, field expert) score how understandable it is. Clicking an audience opens a primer where lecturer agents teach the background that reader needs. Shared counters show how many papers have been analysed.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -117,7 +117,7 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
 <body>
 <header><div class="wrap">
   <div class="top"><div class="brand"><h1>Legible</h1><p class="sub">Who can actually read your paper?</p></div>
-  <a class="lab" href="https://airship-lab.github.io/" target="_blank" rel="noopener" title="AIRSHIP Lab"><img src="airship-logo-white.png" alt="AIRSHIP Lab logo: an airship formed from interconnected nodes"><span>An AIRSHIP Lab project</span></a></div>
+  <a class="lab" href="https://airship-lab.github.io/" target="_blank" rel="noopener" title="AIRSHIP Lab"><img src="airship-logo-white.png" alt="AIRSHIP Lab logo: an airship formed from interconnected nodes"><span>An AIRSHIP Lab initiative</span></a></div>
   <nav class="nav">
     <a href="#analyse" data-nav="analyse">Analyse</a><a href="#how-it-works" data-nav="how-it-works">How it works</a><a href="#agents" data-nav="agents">The agents</a><a href="#scoring" data-nav="scoring">Scoring</a><a href="#library" data-nav="library">My library</a><a href="#ledger" data-nav="ledger">Ledger</a>
     <span class="pill"><b id="sN">–</b> papers analysed so far <i class="dot"></i></span>
@@ -544,7 +544,7 @@ $("lib").addEventListener("click", async ev => {
   if (act === "copy") {
     const t = [c.title, [c.rev?.field, c.rev?.subfield].filter(Boolean).join(", "), "",
       ...AUD.map((a, i) => { const r = c.readers?.[i] || {}; return `${a.n}: ${num(r.score)}/100` + (r.lost_section ? `, lost at section ${r.lost_section}${r.sections ? " of " + r.sections : ""}${r.lost_name ? " (" + r.lost_name + ")" : ""}` : ", never lost the thread"); }),
-      `Writing (editor): ${num(c.ed?.readability)}/100. ${c.ed?.summary || ""}`, `Science (reviewer): ${num(c.rev?.science_score)}/100, ${c.rev?.verdict || ""}. ${c.rev?.summary || ""}`, "", "Analysed with Legible, an AIRSHIP Lab project"].join("\n");
+      `Writing (editor): ${num(c.ed?.readability)}/100. ${c.ed?.summary || ""}`, `Science (reviewer): ${num(c.rev?.science_score)}/100, ${c.rev?.verdict || ""}. ${c.rev?.summary || ""}`, "", "Analysed with Legible, an AIRSHIP Lab initiative"].join("\n");
     try { await navigator.clipboard.writeText(t); b.textContent = "Copied"; } catch (x) { b.textContent = "Copy failed"; }
     setTimeout(() => b.textContent = "Copy summary", 1800);
   }
