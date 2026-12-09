@@ -11,24 +11,24 @@ Legible is a multi-agent tool for judging how *readable* a research paper is, an
 
 The page also keeps a shared ledger of papers analysed, a private "My library" for each user, and can be installed as a desktop app from the Claude desktop app.
 
-**Website:** https://lauraschaposnik.com/legible/ (the three readers are free; the editor, reviewer and lectures use the visitor's own Anthropic API key)  
+**Website:** https://lauraschaposnik.com/legible/ (free to use: every agent runs on the lab's key through a small server; papers are never stored)  
 **Claude artifact version:** https://claude.ai/artifact/Km1D6F4HM5kWYPUHdXxLjt (runs on each visitor's Claude account)
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `worker/` | Cloudflare Worker: the free readers on the owner's key, and the public counter |
-| `docs/index.html` | The website served by GitHub Pages. It calls the Claude API from the browser with each user's own key, through the official `@anthropic-ai/sdk`, and keeps a public anonymous counter |
+| `worker/` | Cloudflare Worker: runs every agent on the owner's key, and keeps the public counter |
+| `docs/index.html` | The website served by GitHub Pages. It sends the paper to the worker, which calls Claude, and shows how many times Analyse has been pressed |
 | `artifact/index.html` | The Claude artifact version: one self-contained page, with HTML, CSS and JavaScript |
 | `artifact/airship-logo-white.png` | The AIRSHIP Lab logo, recoloured white for the header |
 | `artifact/thumb.png` | Link-preview image (1200×630) |
 
 ## How the website runs
 
-- **Free readers:** the three blind readers run on the site owner's key through a small Cloudflare Worker (`worker/`), with fixed prompts, Claude Haiku 5.5, and daily caps. Setup steps are in `worker/README.md`.
-- **Paid extras:** for the editor, reviewer and lectures, each visitor pastes their own Anthropic API key, which stays in their browser and goes only to `api.anthropic.com`. Readers and the course planner use `claude-haiku-5-5`; the editor, reviewer and lecturers use `claude-opus-5-5`, with server-side refusal fallback. Replies come back as structured JSON outputs.
-- **Public counter:** kept by the worker in Cloudflare KV once it is deployed. Until then the site falls back to anonymous hit counters on [Abacus](https://abacus.jasoncameron.dev) (namespace `legible-airship-lab`): `papers`, `people`, and, for each audience, how many scores fell in each 10-point band. No titles, text or keys are sent. Anyone can bump a public counter, so the counts can't be fully trusted; a small server would be needed for that.
+- **All free, on the owner's key:** every agent runs through a small Cloudflare Worker (`worker/`) with fixed briefs and daily spending caps. Readers and the course planner use `claude-haiku-5-5`; the editor, reviewer and lecturers use `claude-opus-5-5`, with server-side refusal fallback. Replies come back as structured JSON outputs. Setup steps are in `worker/README.md`.
+- **Privacy:** paper text goes from the browser through the worker to the Anthropic API and is never stored or logged. Anthropic's commercial terms do not allow training on API inputs. The library lives in the visitor's browser.
+- **Public counter:** one number, the presses of Analyse, kept by the worker in Cloudflare KV. Until the worker is deployed the site falls back to an anonymous [Abacus](https://abacus.jasoncameron.dev) hit counter (namespace `legible-airship-lab`, key `clicks`).
 - **Library:** kept in the browser's localStorage.
 
 A typical paper costs about 30¢ of API usage, plus about 15–20¢ for each set of background lectures opened.

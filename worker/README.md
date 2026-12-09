@@ -1,11 +1,11 @@
-# Legible free-tier server
+# Legible server
 
 A small Cloudflare Worker that does two jobs for the website:
 
-1. **Runs the three blind readers for free**, on the site owner's Anthropic API key. The prompts, the model (Claude Haiku 5.5) and the paper length are fixed in this code, so the key can't be used for anything else. There's a cap per visitor per day (`PER_IP_DAILY`) and a cap for everyone together (`DAILY_PAPER_CAP`). A paper costs about 1¢, so the default cap of 300 papers a day is at most about $3 a day.
-2. **Keeps the public counter** (papers analysed, people, and score ranges per audience) in Cloudflare KV.
+1. **Runs every agent on the site owner's Anthropic API key**, so visitors need no key: the three blind readers (Claude Haiku 5.5), the editor and the reviewer (Claude Opus 5.5), the course planner (Haiku) and the lecturers (Opus). The briefs and models are fixed in this code, so the key can't be used for anything else. Paper text is passed straight to the API and never stored or logged here.
+2. **Keeps the public counter**: one number, how many times Analyse has been pressed. Nothing about the paper is sent with it.
 
-The editor, the reviewer and the lectures never touch this server: they run in the visitor's browser on the visitor's own key.
+Spending is capped per day in US cents (see `wrangler.toml`): `DAILY_BUDGET_CENTS` for everyone together (default $10, about 30 full reports) and `PER_IP_DAILY_CENTS` per visitor (default $2). A full report costs about 33¢ and a set of lectures about 25¢. The Console spend limit below is the hard backstop.
 
 ## One-time setup (about 15 minutes)
 

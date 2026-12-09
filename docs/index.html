@@ -126,8 +126,8 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   <div class="top"><div class="brand"><h1>Legible</h1><p class="sub">Who can actually read your paper?</p></div>
   <a class="lab" href="https://airship-lab.github.io/" target="_blank" rel="noopener" title="AIRSHIP Lab"><img src="airship-logo-white.png" alt="AIRSHIP Lab logo: an airship formed from interconnected nodes"><span>An AIRSHIP Lab project</span></a></div>
   <nav class="nav">
-    <a href="#analyse" data-nav="analyse">Analyse</a><a href="#how-it-works" data-nav="how-it-works">How it works</a><a href="#agents" data-nav="agents">The agents</a><a href="#scoring" data-nav="scoring">Scoring</a><a href="#library" data-nav="library">My library</a><a href="#ledger" data-nav="ledger">Ledger</a>
-    <span class="pill"><b id="sN">–</b> papers analysed so far <i class="dot"></i></span>
+    <a href="#analyse" data-nav="analyse">Analyse</a><a href="#how-it-works" data-nav="how-it-works">How it works</a><a href="#agents" data-nav="agents">The agents</a><a href="#scoring" data-nav="scoring">Scoring</a><a href="#library" data-nav="library">My library</a><a href="#ledger" data-nav="ledger">Privacy</a>
+    <span class="pill" title="A plain count of presses. Papers are never stored."><b id="sN">–</b> times Analyse was pressed <i class="dot"></i></span>
   </nav>
 </div></header>
 
@@ -146,14 +146,9 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
     <input type="file" id="file" accept=".pdf,.txt,.tex,.md,application/pdf,text/plain" class="hidden">
     <label for="title">Title <span class="note">(optional, filled in from the paper)</span></label>
     <input type="text" id="title">
-    <label for="key">Your Anthropic API key <span class="note">(optional; stays in this browser and is sent only to Anthropic)</span></label>
-    <input type="password" id="key" autocomplete="off" placeholder="sk-ant-…">
-    <label class="chk"><input type="checkbox" id="keyRemember" checked> Remember the key on this computer</label>
-    <p class="note" style="margin:4px 0 0">No key yet? Create one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--pen)">platform.claude.com</a>. <span id="freeNote"><b>The three blind readers are free</b>, no key needed.</span> Add your own key to also get the editor's and reviewer's reports and the background lectures: about 30¢ of API usage per paper, plus 15–20¢ for each set of lectures you open.</p>
     <div class="row"><button id="go">Analyse</button><button class="ghost" id="browse">Browse file…</button><span class="note" id="msg"></span></div>
     <hr>
-    <label class="chk"><input type="checkbox" id="pub" checked> Count my paper in the public statistics (uncheck to opt out)</label>
-    <p class="note" style="margin:4px 0 0">Only anonymous counts and score ranges go into the shared counter. The paper's text stays in your browser and is sent only to Anthropic's API to run the panel.</p>
+    <p class="note" style="margin:4px 0 0"><b>Free to use, and private.</b> Legible never stores your paper. Its text goes from your browser to the AI agents to be read, and nothing is saved on our side, and Anthropic's commercial terms do not allow it to train models on what the agents are sent. The only thing we count is how many times Analyse has been pressed.</p>
   </div>
   <h3 style="margin-top:28px">The panel</h3>
   <ol class="pipe" id="pipe"></ol>
@@ -180,19 +175,19 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   <p class="sample hidden" id="sampleNote">This is a sample report for a made-up paper, so you can see the layout before running your own.</p>
 </div></section>
 
-<section class="band" data-v="ledger" style="background:var(--card);border-top:1px solid var(--line)"><div class="wrap">
-  <h2>Everyone's papers, in numbers</h2>
+<section class="band" data-v="ledger" style="background:var(--card);border-top:1px solid var(--line)"><div class="wrap" style="max-width:820px">
+  <h2>The counter</h2>
   <div class="stats" id="stats">
-    <div class="stat"><b id="sP">–</b><span>people who have used it</span></div>
-    <div class="stat"><b id="sU">–</b><span>average student score</span></div>
-    <div class="stat"><b id="sE">–</b><span>average expert score</span></div>
-    <div class="stat"><b id="sG">–</b><span>average expert–student gap</span></div>
+    <div class="stat"><b id="sC">–</b><span>times Analyse has been pressed, by everyone</span></div>
   </div>
   <p class="note" id="statnote">Loading the shared counter…</p>
-</div><div class="wrap grid" style="margin-top:20px">
-  <div><h2>Average score by audience</h2><div class="ladder" id="avgLadder"></div>
-  <p class="note">Averages are worked out from anonymous score ranges (0–9, 10–19 and so on), so they are accurate to about 5 points.</p></div>
-  <div><h2>How scores spread</h2><div id="dist"></div><p class="note" id="fields"></p></div>
+  <h2 style="margin-top:28px">What we keep, and what we don't</h2>
+  <ul class="tight">
+    <li><b>Your paper is never stored.</b> Its text goes from your browser, through a small relay that holds our API key, to Claude. The relay keeps no copy and no log of it.</li>
+    <li><b>It is not used for training.</b> The agents run on Anthropic's commercial API, whose terms do not allow Anthropic to train models on what is sent to it.</li>
+    <li><b>The counter is just a number.</b> Each press of Analyse adds one. No title, text, score or name is sent with it.</li>
+    <li><b>Your library stays in your browser.</b> Reports and lectures you keep are saved on your own computer only.</li>
+  </ul>
 </div></section>
 <section class="band" data-v="library"><div class="wrap">
   <h2>My library</h2>
@@ -221,11 +216,11 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   </div>
   <div class="steps">
     <div><h3>Reading the file</h3><p>A PDF is turned into text on your own computer with pdf.js, up to 60 pages. Scanned PDFs have no text layer, so paste those instead. Equations come through as plain characters, which is why LaTeX source gives the agents the cleanest view of the maths.</p></div>
-    <div><h3>Five agents at once</h3><p>Using your own Anthropic API key, the page calls Claude directly from your browser. The three readers, the editor and the reviewer all start together and report back independently. The live log under the panel shows each one's report the moment it arrives, so a slow reviewer never holds up the readers.</p></div>
+    <div><h3>Five agents at once</h3><p>Legible is free to use: the page sends the paper to a small relay that calls Claude on the lab's account. The three readers, the editor and the reviewer all start together and report back independently. The live log under the panel shows each one's report the moment it arrives, so a slow reviewer never holds up the readers.</p></div>
     <div><h3>Structured reports</h3><p>Each agent answers in a fixed form: a score, its reasons, and for readers the takeaway in their own words, the section where they lost the thread, and the background they were missing. The form is on the agents tab.</p></div>
     <div><h3>Assembling the report</h3><p>The page puts the readers first, because who can follow the paper is the main result. The editor's and reviewer's cards come last as supporting evidence.</p></div>
     <div><h3>Lectures on demand</h3><p>Clicking an audience opens a new tab. A planner turns that reader's gaps into three to five prerequisite topics, and a lecturer for each topic writes a 300 to 450 word lesson pitched at that reader. Lessons teach the background, never the paper's own result, and are saved in your browser.</p></div>
-    <div><h3>The public counter</h3><p>After a run, unless you opt out, the page adds one to an anonymous public counter and records which ten-point range each reader's score fell in. No title, text or key is ever sent to it. The Ledger tab turns these into the averages and spreads.</p></div>
+    <div><h3>Privacy and the counter</h3><p>Your paper is never stored, and the agents run on Anthropic's commercial API, whose terms do not allow training on what is sent. The only public number is how many times Analyse has been pressed: each press adds one, with nothing about the paper attached.</p></div>
   </div>
   <div class="wip"><img src="airship-logo-white.png" alt="">
     <p><b>A working version, continuously improved.</b> Legible is an evolving tool: the agents' briefs, scoring and lectures are refined as it is tested on real papers, so results may change between versions. Developed by Prof. Laura Schaposnik as part of the <a href="https://airship-lab.github.io/" target="_blank" rel="noopener" style="color:var(--pen)">AIRSHIP Lab</a> initiatives.</p></div>
@@ -261,8 +256,6 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   <p><a href="#" id="back" style="color:var(--pen)">Back to the evaluator</a></p>
   <h1 id="pTitle"></h1>
   <p id="pSub" class="note" style="font-size:16px"></p>
-  <div id="pKeyBox" class="hidden"><label for="pKey">Your Anthropic API key <span class="note">(lectures run on your own key: about 15–20¢ per set)</span></label>
-  <input type="password" id="pKey" autocomplete="off" placeholder="sk-ant-…" style="max-width:420px"></div>
   <div class="row"><button id="pGo">Prepare the lectures</button><span class="note" id="pMsg"></span></div>
   <div id="pBody"></div>
 </div></section>
@@ -283,7 +276,7 @@ let paperText = "", sample = null, db = null, uid = null, current = null;
 
 const STAGES = [...AUD.map((a,i) => [String(i+1), a.n + " reader", "Blind read, as a reader at this stage: " + a.d]),
  ["E","Editor","Judges the writing: elegance, human voice, clarity"],["R","Reviewer","Judges the science: soundness, evidence, novelty"]];
-function pipe(state){ $("pipe").innerHTML = STAGES.map((s,i) => `<li class="${state[i]||""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${({run:"reading…",done:"done",err:"failed",lock:"needs your key"})[state[i]]||"waiting"}</span></li>`).join(""); }
+function pipe(state){ $("pipe").innerHTML = STAGES.map((s,i) => `<li class="${state[i]||""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${({run:"reading…",done:"done",err:"failed",lock:"skipped"})[state[i]]||"waiting"}</span></li>`).join(""); }
 pipe([]);
 
 // ---------- file input ----------
@@ -323,53 +316,16 @@ async function readFile(f){
 }
 
 // ---------- agents ----------
-// Free tier: URL of the Cloudflare worker that runs the three readers on the owner's key ("" = off).
+// Every agent runs on the lab's key through this relay, which holds the fixed briefs ("" = not switched on yet).
 const WORKER_URL = "";
-const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.13.0/+esm";
-const MODELS = { quick: "claude-haiku-5-5", default: "claude-opus-5-5" };
-let clientP = null, clientKey = "";
-function apiKey(){ return ($("key").value || $("pKey").value || "").trim(); }
-async function client(){
-  const k = apiKey();
-  if (!k) throw new Error("Add your Anthropic API key to unlock this.");
-  if (!clientP || clientKey !== k) {
-    clientKey = k;
-    clientP = import(SDK_URL).then(m => new m.default({ apiKey: k, dangerouslyAllowBrowser: true }));
-  }
-  return clientP;
-}
-function textOf(msg){
-  if (msg.stop_reason === "refusal") throw new Error("Claude declined to review this text.");
-  return (msg.content || []).filter(b => b.type === "text").map(b => b.text).join("");
-}
-function friendly(e){
-  const st = e?.status;
-  if (st === 401) return "Anthropic did not accept that API key. Check it and try again.";
-  if (st === 429) return "Your API key hit its rate limit. Wait a minute and try again.";
-  if (st === 400 && /credit/i.test(e.message || "")) return "Your Anthropic account is out of credit. Add credit at platform.claude.com.";
-  return e?.message || "Something went wrong.";
-}
-async function freeRead(a, text){
-  const r = await fetch(WORKER_URL + "/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ audience: a.k, text }) });
+async function agent(role, body){
+  if (!WORKER_URL) throw new Error("Legible is being switched on. Please try again soon.");
+  let r;
+  try { r = await fetch(WORKER_URL + "/agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ role, ...body }) }); }
+  catch (e) { throw new Error("Could not reach Legible's server. Check your connection and try again."); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || "The free reader is unavailable right now.");
+  if (!r.ok) throw new Error(j.error || "This agent is unavailable right now.");
   return j;
-}
-const readWith = (a, text) => apiKey() ? ask(RDR(a, text), "quick", SCHEMA.rdr) : freeRead(a, text);
-async function ask(prompt, tier, schema){
-  const c = await client(), model = MODELS[tier] || MODELS.default;
-  const base = { model, max_tokens: 16000, messages: [{ role: "user", content: prompt }],
-    output_config: { format: { type: "json_schema", schema } } };
-  let msg;
-  try {
-    msg = model === MODELS.default
-      ? await c.beta.messages.create({ ...base, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
-      : await c.messages.create(base);
-  } catch (e) {
-    if (e?.status === 400 && model === MODELS.default && !/credit/i.test(e.message || "")) msg = await c.messages.create(base);
-    else throw new Error(friendly(e));
-  }
-  return JSON.parse(textOf(msg));
 }
 const S = (props, req) => ({ type: "object", properties: props, required: req || Object.keys(props), additionalProperties: false });
 const STR = { type: "string" }, INT = { type: "integer" }, NUMB = { type: "number" }, ARR = x => ({ type: "array", items: x });
@@ -414,21 +370,19 @@ async function run(){
   const st = []; pipe(st);
   const long = text.slice(0, 60000);
   $("log").innerHTML = ""; $("log").classList.remove("hidden"); let lastErr = "";
-  const keyed = !!apiKey();
-  if (!keyed && !WORKER_URL) { $("msg").innerHTML = '<span class="err">The free readers are not switched on yet. Add your own Anthropic API key to run the panel.</span>'; $("go").disabled = false; return; }
-  try { if (keyed && $("keyRemember").checked) localStorage.setItem("legible:key", apiKey()); else if (!$("keyRemember").checked) localStorage.removeItem("legible:key"); } catch (e) {}
+  if (!WORKER_URL) { $("msg").innerHTML = '<span class="err">Legible is being switched on. Please try again soon.</span>'; $("log").classList.add("hidden"); $("go").disabled = false; return; }
+  count();
   const job = (i, f) => { st[i] = "run"; pipe(st); log(i, "started reading");
     return f().then(r => { st[i] = "done"; pipe(st); log(i, summary(i, r)); return r; }, e => { st[i] = "err"; pipe(st); lastErr = e.message; log(i, "failed: " + (e.message || e.code || "no answer")); console.warn(e); return null; }); };
   try {
-    const locked = i => { st[i] = "lock"; pipe(st); log(i, "skipped: add your own API key to get this report"); return Promise.resolve(null); };
-    const res = await Promise.all([...AUD.map((a,i) => job(i, () => readWith(a, long))),
-      keyed ? job(3, () => ask(EDT(long), "default", SCHEMA.ed)) : locked(3), keyed ? job(4, () => ask(REV(long), "default", SCHEMA.rev)) : locked(4)]);
+    const res = await Promise.all([...AUD.map((a,i) => job(i, () => agent("reader", { audience: a.k, text: long }))),
+      job(3, () => agent("editor", { text: long })), job(4, () => agent("reviewer", { text: long }))]);
     if (res.slice(0, 3).every(r => !r)) throw new Error(lastErr || "No reader answered. Try again in a minute.");
     const [r0, r1, r2, ed, rev] = res, rd = [r0, r1, r2];
     current = { id: Date.now().toString(36), date: new Date().toLocaleDateString(), title: $("title").value.trim() || rev?.title || guessTitle(text),
-      rev: rev || {}, ed: ed || {}, readers: AUD.map((a,i) => rd[i] || {}), excerpt: text.slice(0, 14000), pub: $("pub").checked };
+      rev: rev || {}, ed: ed || {}, readers: AUD.map((a,i) => rd[i] || {}), excerpt: text.slice(0, 14000) };
     store.set("legible:latest", current); libSave(current);
-    sample = null; render(current); $("msg").textContent = "Done."; save(current);
+    sample = null; render(current); $("msg").textContent = "Done.";
     $("report").scrollIntoView({behavior: "smooth"});
   } catch (e) { $("msg").innerHTML = `<span class="err">${esc(e.message || e.code || "Something went wrong.")}</span>`; }
   $("go").disabled = false;
@@ -444,7 +398,7 @@ function render(c){
   const rs = c.readers.map(r => num(r.score));
   $("rBig").innerHTML = [...AUD.map((a,i) => [rs[i], a.n.toLowerCase() + " comprehension"]),[c.ed.readability == null ? "–" : num(c.ed.readability),"writing quality (editor)"]].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
   $("ladder").innerHTML = AUD.map((a,i) => `<div class="rung"><a href="${primerHref(a.k)}" target="_blank" rel="noopener" data-k="${a.k}">${a.n}<small>${a.d}</small></a><div class="bar"><i style="width:${rs[i]}%"></i></div><b>${rs[i]}</b></div>`).join("");
-  const lockedCard = who => `<h3>${who}</h3><div class="locked">Add your own Anthropic API key on the Analyse tab and run the paper again to get the ${who.toLowerCase()}'s report.</div>`;
+  const lockedCard = who => `<h3>${who}</h3><div class="locked">The ${who.toLowerCase()} did not answer this time. Run the paper again to get this report.</div>`;
   const r = c.rev, e = c.ed, L = xs => `<ul class="tight">${(xs||[]).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   $("rRev").innerHTML = `<h3>Reviewer · science ${num(r.science_score)}/100</h3>${r.verdict ? `<span class="verdict">${esc(r.verdict)}</span>` : ""}
    <p>${esc(r.summary)}</p><p class="note">Soundness ${esc(r.soundness ?? "–")}/10 · Evidence ${esc(r.evidence ?? "–")}/10 · Novelty ${esc(r.novelty ?? "–")}/10</p>
@@ -463,53 +417,24 @@ function render(c){
    ${x.minutes ? `<p class="note">About ${esc(Math.round(x.minutes))} minutes to read properly.</p>` : ""}</div>`).join("");
 }
 
-// ---------- shared ledger ----------
+// ---------- shared counter: one number, the presses of Analyse ----------
 const COUNTER = "https://abacus.jasoncameron.dev", NS = "legible-airship-lab";
-const ckey = (k, b) => `${k}-b${b}`;
-async function workerCount(c, first){
-  const r = await fetch(WORKER_URL + "/count", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scores: c.readers.map(x => num(x.score)), first }) });
-  if (r.ok) { const st = await r.json(); $("sN").textContent = Number(st.papers || 0).toLocaleString(); }
-}
-async function workerStats(){ try { const r = await fetch(WORKER_URL + "/stats"); return r.ok ? await r.json() : {}; } catch (e) { return {}; } }
-async function hit(key){ const r = await fetch(`${COUNTER}/hit/${NS}/${key}`); if (!r.ok) throw new Error("counter " + r.status); return (await r.json()).value; }
-async function getC(key){ try { const r = await fetch(`${COUNTER}/get/${NS}/${key}`); if (!r.ok) return 0; return Number((await r.json()).value) || 0; } catch (e) { return 0; } }
-async function save(c){
-  if (!c.pub || c.readers.some(r => r.score == null)) return;
-  if (WORKER_URL) { let first = false; try { first = !localStorage.getItem("legible:counted"); localStorage.setItem("legible:counted", "1"); } catch (e) {} statsLoaded = false; return workerCount(c, first).catch(() => {}); }
+const showCount = n => { const s = Number(n || 0).toLocaleString(); $("sN").textContent = s; $("sC").textContent = s; };
+async function count(){
   try {
-    const n = await hit("papers"); $("sN").textContent = Number(n).toLocaleString();
-    let first = false; try { first = !localStorage.getItem("legible:counted"); localStorage.setItem("legible:counted", "1"); } catch (e) {}
-    const jobs = c.readers.map((r, i) => hit(ckey(AUD[i].k, Math.min(9, Math.floor(num(r.score) / 10)))));
-    if (first) jobs.push(hit("people"));
-    await Promise.all(jobs.map(p => p.catch(() => {})));
-    statsLoaded = false;
+    if (WORKER_URL) { const r = await fetch(WORKER_URL + "/count", { method: "POST" }); if (r.ok) showCount((await r.json()).clicks); }
+    else { const r = await fetch(`${COUNTER}/hit/${NS}/clicks`); if (r.ok) showCount((await r.json()).value); }
   } catch (e) { console.warn("counter failed", e); }
 }
-let statsLoaded = false;
 async function loadStats(){
-  if (statsLoaded) return; statsLoaded = true;
-  const keys = ["people", ...AUD.flatMap(a => [...Array(10).keys()].map(b => ckey(a.k, b)))];
-  let get;
-  if (WORKER_URL) { const st = await workerStats(); get = k => Number(st[k]) || 0; }
-  else { const vals = await Promise.all(keys.map(getC)); get = k => vals[keys.indexOf(k)]; }
-  $("sP").textContent = get("people").toLocaleString();
-  const dist = AUD.map(a => [...Array(10).keys()].map(b => get(ckey(a.k, b))));
-  const av = dist.map(d => { const t = d.reduce((x, y) => x + y, 0); return t ? Math.round(d.reduce((s, v, b) => s + v * (b * 10 + 5), 0) / t) : null; });
-  if (av[0] == null) { $("statnote").textContent = "No papers counted yet."; return; }
-  $("sU").textContent = av[0]; $("sE").textContent = av[2]; $("sG").textContent = av[2] - av[0];
-  $("statnote").textContent = "These counters are shared by everyone who uses Legible.";
-  $("avgLadder").innerHTML = AUD.map((a, i) => `<div class="rung"><span><b style="font:600 16px 'IBM Plex Sans'">${a.n}</b></span><div class="bar"><i style="width:${av[i] ?? 0}%"></i></div><b>${av[i] ?? "–"}</b></div>`).join("");
-  $("dist").innerHTML = AUD.map((a, i) => { const d = dist[i], mx = Math.max(1, ...d);
-    return `<div style="margin-bottom:14px"><b style="font-size:14px">${a.n}</b><div class="hist">${d.map((v, b) => `<span title="${b * 10}–${b * 10 + 9}: ${v} papers"><i style="height:${Math.round(v / mx * 100)}%"></i></span>`).join("")}</div></div>`; }).join("") +
-    `<div class="hist-ax"><span>0</span><span>50</span><span>100</span></div>`;
+  let n = 0;
+  try {
+    if (WORKER_URL) { const r = await fetch(WORKER_URL + "/stats"); if (r.ok) n = (await r.json()).clicks; }
+    else { const r = await fetch(`${COUNTER}/get/${NS}/clicks`); if (r.ok) n = (await r.json()).value; }
+  } catch (e) {}
+  showCount(n); $("statnote").textContent = "Shared by everyone who uses Legible. It counts presses, not papers: nothing about your paper is kept.";
 }
-function emptyLadder(){ $("avgLadder").innerHTML = AUD.map(a => `<div class="rung"><span><b style="font:600 16px 'IBM Plex Sans'">${a.n}</b></span><div class="bar"><i style="width:0"></i></div><b>–</b></div>`).join(""); }
-emptyLadder();
-(async () => {
-  try { const k = localStorage.getItem("legible:key"); if (k) $("key").value = k; } catch (e) {}
-  if (!WORKER_URL) $("freeNote").innerHTML = "<b>Free readers are coming soon.</b> For now, add your own key to run the panel.";
-  const n = WORKER_URL ? Number((await workerStats()).papers) || 0 : await getC("papers"); $("sN").textContent = n.toLocaleString();
-})();
+loadStats();
 
 // ---------- primer (lecturer agents) ----------
 function md(s){
@@ -536,37 +461,24 @@ async function showPrimer(k){
   $("pSub").textContent = `For “${c.title}”. Lecturer agents teach what a ${a.d} needs to know first. They do not re-explain the paper itself.`;
   const cached = store.get("legible:primer:" + c.id + ":" + k) || c.primers?.[k];
   if (cached) { renderLessons(cached); $("pGo").textContent = "Prepare again"; } else $("pGo").textContent = "Prepare the lectures";
-  $("pKeyBox").classList.toggle("hidden", !!apiKey());
-  $("pGo").onclick = () => { try { if ($("pKey").value.trim()) localStorage.setItem("legible:key", $("pKey").value.trim()); } catch (e) {} lecture(c, a); };
+  $("pGo").onclick = () => lecture(c, a);
 }
 function renderLessons(ls){ $("pBody").innerHTML = ls.map((l,i) => `<div class="lesson" id="les${i}"><h3>${i+1}. ${esc(l.title)}</h3><p class="note">${esc(l.why)}</p><div class="lb">${md(l.text || "")}</div></div>`).join(""); }
 async function lecture(c, a){
   const i = AUD.indexOf(a), r = c.readers[i] || {};
-  if (!apiKey()) { $("pKeyBox").classList.remove("hidden"); $("pMsg").innerHTML = '<span class="err">Add your Anthropic API key to prepare the lectures.</span>'; return; }
   $("pGo").disabled = true; $("pMsg").textContent = "The course planner is choosing topics…";
   try {
-    const plan = await ask(`You plan a short prerequisite course for ${a.p}
-They are about to read the paper below (field: ${c.rev.field || "unknown"}; ${c.rev.subfield || ""}). A blind reader at this stage reported:
-- understood: ${r.followed || "n/a"}
-- got lost at: ${r.lost_at || "n/a"}
-- missing background: ${(r.missing || []).join("; ") || "n/a"}
-The editor flagged these heavy terms: ${(c.ed.jargon || []).join("; ")}
-Choose 3 to 5 PREREQUISITE topics this reader must learn to understand the paper as written. They must be background knowledge (concepts, methods, notation, standard results) that the paper assumes, NOT the paper's own contribution or argument. Order them so each builds on the last.
-Return JSON: {"topics":[{"title": string, "why": string (one sentence: where the paper relies on it)}]}
-PAPER EXCERPT:\n${c.excerpt.slice(0, 9000)}`, "quick", SCHEMA.plan);
+    const plan = await agent("plan", { audience: a.k, field: c.rev.field, subfield: c.rev.subfield, followed: r.followed, lost_at: r.lost_at,
+      missing: r.missing || [], jargon: c.ed.jargon || [], excerpt: c.excerpt.slice(0, 9000) });
     const ls = (plan.topics || []).slice(0, 5).map(t => ({ title: String(t.title || ""), why: String(t.why || ""), text: "" }));
-    renderLessons(ls); $("pMsg").textContent = "Lecturers are writing…";
-    const cl = await client();
-    await Promise.all(ls.map((l, j) => cl.messages.stream({ model: MODELS.default, max_tokens: 16000, messages: [{ role: "user", content: `You are a gifted university lecturer. Write a self-contained mini-lecture on "${l.title}" for ${a.p}
-Context: they will next read a paper in ${c.rev.field || "this field"} (${c.rev.subfield || ""}) titled "${c.title}". It relies on this because: ${l.why}
-Teach the background itself; do not summarise or explain the paper's own results. 300 to 450 words. Pitch it exactly at this reader: start from what they already know. Include one small worked example or intuition, define notation the paper is likely to use, and end with a line "Where you'll meet it:" (what to look for in the paper) and a line "To go further:" naming one standard textbook chapter or classic source (no URLs).
-Use plain text with short paragraphs; use "- " for lists and **bold** for key terms. No preamble.` }] })
-      .on("text", (d, snap) => { l.text = snap; const el = document.querySelector("#les" + j + " .lb"); if (el) el.innerHTML = md(snap); })
-      .finalMessage().then(m => { l.text = textOf(m); })));
+    renderLessons(ls); $("pMsg").textContent = "Lecturers are writing (about a minute)…";
+    await Promise.all(ls.map((l, j) => agent("lecture", { audience: a.k, title: l.title, why: l.why, field: c.rev.field, subfield: c.rev.subfield, paper_title: c.title })
+      .then(m => { l.text = m.text || ""; }, e => { l.text = "This lecturer could not finish: " + e.message; })
+      .then(() => { const el = document.querySelector("#les" + j + " .lb"); if (el) el.innerHTML = md(l.text); })));
     store.set("legible:primer:" + c.id + ":" + a.k, ls);
     c.primers = { ...(c.primers || {}), [a.k]: ls }; libSave(c);
     $("pMsg").textContent = "Done."; $("pGo").textContent = "Prepare again";
-  } catch (e) { $("pMsg").innerHTML = `<span class="err">${esc(friendly(e))}</span>`; }
+  } catch (e) { $("pMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   $("pGo").disabled = false;
 }
 const VIEWS = ["analyse", "how-it-works", "agents", "scoring", "library", "ledger"];
@@ -638,8 +550,8 @@ libRender();
 
 
 const ph = "[the paper's text goes here]";
-const BRIEFS = [...AUD.map(a => [a.n + " reader", "Claude Haiku 5.5, free", "Blind: sees only the paper", RDR(a, ph)]),
-  ["Editor", "Claude Opus 5.5, with your key", "Sees only the paper", EDT(ph)], ["Reviewer", "Claude Opus 5.5, with your key", "Sees only the paper", REV(ph)],
+const BRIEFS = [...AUD.map(a => [a.n + " reader", "Claude Haiku 5.5", "Blind: sees only the paper", RDR(a, ph)]),
+  ["Editor", "Claude Opus 5.5", "Sees only the paper", EDT(ph)], ["Reviewer", "Claude Opus 5.5", "Sees only the paper", REV(ph)],
   ["Course planner", "Claude Haiku 5.5", "Sees one reader's gaps, the editor's jargon list and the paper's opening", "Chooses 3 to 5 prerequisite topics the reader must learn first, ordered so each builds on the last. Background only, never the paper's own contribution."],
   ["Lecturers", "Claude Opus 5.5, one per topic", "Sees the topic, why the paper needs it, and the reader's stage", "Writes a 300 to 450 word mini-lecture from what the reader already knows, with a worked example, the notation the paper is likely to use, where it shows up in the paper, and one classic source to go further."]];
 $("agentCards").innerHTML = BRIEFS.map(b => `<div class="card"><h3>${esc(b[0])}</h3><p class="note">${esc(b[1])} · ${esc(b[2])}</p>${b[3].length > 400 ? `<details><summary>Full brief</summary><pre class="brief">${esc(b[3])}</pre></details>` : `<p>${esc(b[3])}</p>`}</div>`).join("");
