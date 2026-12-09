@@ -11,7 +11,7 @@ Legible is a multi-agent tool for judging how *readable* a research paper is, an
 
 The page also keeps a shared ledger of papers analysed, a private "My library" for each user, and can be installed as a desktop app from the Claude desktop app.
 
-**Website:** https://lauraschaposnik.github.io/legible/ (the three readers are free; the editor, reviewer and lectures use the visitor's own Anthropic API key)  
+**Website:** https://lauraschaposnik.com/legible/ (the three readers are free; the editor, reviewer and lectures use the visitor's own Anthropic API key)  
 **Claude artifact version:** https://claude.ai/artifact/Km1D6F4HM5kWYPUHdXxLjt (runs on each visitor's Claude account)
 
 ## Files

@@ -34,7 +34,7 @@ async function bump(env, key, by = 1) {
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("origin") || "";
-    const allowed = origin === env.ALLOWED_ORIGIN || origin.startsWith("http://localhost");
+    const allowed = String(env.ALLOWED_ORIGIN || "").split(",").map(x => x.trim()).includes(origin) || origin.startsWith("http://localhost");
     const cors = allowed ? { "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", vary: "origin" } : {};
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url), ip = req.headers.get("cf-connecting-ip") || "unknown";

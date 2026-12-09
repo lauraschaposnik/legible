@@ -4,7 +4,7 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-ALLOWED_ORIGIN = "https://lauraschaposnik.github.io"
+ALLOWED_ORIGIN = "https://lauraschaposnik.com,https://lauraschaposnik.github.io"
 # Free tier limits. Each paper is three reader calls on Claude Haiku 5.5 (about 1 cent).
 DAILY_PAPER_CAP = "300"   # papers per day for everyone together (about $3/day at most)
 PER_IP_DAILY = "5"        # papers per day per visitor
