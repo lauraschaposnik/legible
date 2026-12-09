@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legible: who can read this paper?</title>
+<meta property="og:title" content="Legible: who can actually read your paper?">
+<meta property="og:image" content="https://lauraschaposnik.github.io/legible/thumb.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="airship-logo-white.png">
+<meta property="og:description" content="Upload a paper; blind reader agents (student, early faculty, field expert), an editor and a reviewer tell you who can actually follow it.">
+<meta name="claude:search" content="A paper readability evaluator. Upload a research paper as PDF or text and a pipeline of Claude agents reviews it (an AIRSHIP Lab project): a peer reviewer judges the science, an editor judges the writing, and three blind readers (student, early faculty, field expert) score how understandable it is. Clicking an audience opens a primer where lecturer agents teach the background that reader needs. Shared counters show how many papers have been analysed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm journal office; exact, a little dry, generous air.
+   IDEA: the referee report sheet a journal sends back, with a ladder of readers.
+   PICTURE: the agent pipeline as a column of desks that light up, then the three-rung readability ladder.
+   COLOUR and TYPE: white paper, oxblood binding (arXiv's own red family), highlighter yellow; Newsreader titles, Plex Sans body.
+   LAYOUT: ink header with live counters, then upload left / pipeline right, then the report, then the shared ledger. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#140e10);--ink:light-dark(#221418,#f2e9ea);--mute:light-dark(#6b5a5e,#b5a3a7);
+--line:light-dark(#e6dfe0,#3a2a2e);--card:light-dark(#faf6f6,#1e1517);--hd:#5c1220;--pen:light-dark(#a3192f,#ff8c9c);
+--hi:#ffd60a;--ok:light-dark(#1d7a4d,#5fd39a);--bad:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Newsreader,Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:30px;margin-bottom:14px}h3{font-size:21px;margin-bottom:6px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header{background:linear-gradient(120deg,#4a0d19,#7c1a2c);color:#fff;padding:26px max(5vw,16px) 20px;box-shadow:0 6px 18px rgba(60,10,20,.18)}
+.brand h1{font-size:clamp(36px,5vw,50px)}.brand .sub{font:400 22px/1.2 Newsreader,serif;margin:4px 0 0;color:#f3dfe2}
+.top{display:flex;justify-content:space-between;align-items:center;gap:20px}
+.lab{display:flex;flex-direction:column;align-items:center;text-decoration:none;color:#f3dfe2;font-size:13px;flex:none;padding-left:22px;border-left:1px solid rgba(255,255,255,.25)}
+.lab img{height:92px;width:auto;display:block}.lab:hover span{text-decoration:underline}
+@media(max-width:600px){.lab img{height:58px}.lab{padding-left:12px}.lab span{display:none}}
+.wip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;margin-top:30px;padding:18px 20px;border:1px solid var(--line);border-left:4px solid var(--hi);border-radius:10px;background:var(--card)}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.libgrid .card h3{font-size:19px}.libgrid .mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.mini div{font-size:13px;color:var(--mute)}.mini b{display:block;font:600 22px Newsreader,serif;color:var(--ink)}
+.libgrid .row{margin-top:10px}.libgrid button{min-height:40px;padding:0 14px;font-size:14px}.libgrid a.bg{font-size:14px;color:var(--pen);font-weight:600}
+button.danger{background:var(--bad)}
+.hist{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;height:70px;align-items:end;margin-top:4px}
+.hist span{height:100%;display:flex;align-items:flex-end;background:var(--bg);border-radius:3px}.hist i{display:block;width:100%;background:var(--pen);border-radius:3px}
+.hist-ax{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.wip img{height:64px;width:auto;background:var(--hd);border-radius:8px;padding:6px}.wip p{margin:0}
+.nav{display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center;margin-top:20px}
+.nav a{color:#f3dfe2;font-weight:600;text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}.nav a:hover{color:#fff}.nav a.on{color:#fff;border-color:#ffd60a}
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1.4fr) 28px minmax(0,1fr) 28px minmax(0,1fr);align-items:center;gap:6px;margin:22px 0 8px}
+.flow .ar{text-align:center;color:var(--pen);font-size:22px}
+.node{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg)}.node b{display:block}.node small{color:var(--mute);font-size:13px;display:block;line-height:1.35}
+.lanes{display:grid;gap:8px}.lanes .node{border-left:4px solid var(--pen)}.lanes .node.ed{border-left-color:var(--ink)}
+.blind{font-size:12px;color:var(--pen);font-weight:600}
+@media(max-width:820px){.flow{grid-template-columns:minmax(0,1fr)}.flow .ar{transform:rotate(90deg)}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:22px}.steps h3{font-size:19px}
+.steps p{margin:6px 0 0}
+pre.brief{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;max-height:340px;overflow:auto}
+details summary{cursor:pointer;color:var(--pen);font-weight:600;min-height:32px}
+table.sc{border-collapse:collapse;width:100%;margin-top:14px}table.sc th,table.sc td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}table.sc th{font-size:14px;color:var(--mute);font-weight:500}
+.log{list-style:none;margin:12px 0 0;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px;max-height:260px;overflow:auto}
+.log li{display:grid;grid-template-columns:70px 130px minmax(0,1fr);gap:10px;padding:3px 0}.log time{color:var(--mute);font-variant-numeric:tabular-nums}.log b{white-space:nowrap}
+@media(max-width:560px){.log li{grid-template-columns:minmax(0,1fr)}}
+.pill{margin-left:auto;border:1px solid #a8485a;border-radius:999px;padding:7px 16px;background:rgba(255,255,255,.08);white-space:nowrap;color:#f3dfe2}
+.pill b{font-size:20px;color:#fff;margin-right:4px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#33c46b;margin-left:6px;vertical-align:middle}
+@media(max-width:600px){.pill{margin-left:0}}
+.lead{font-size:17px;max-width:none;margin:0 0 16px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tab{background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:500}.tab.on{color:var(--pen);border-color:var(--pen);font-weight:600}
+.sub-card .drop,.sub-card textarea{min-height:200px}.sub-card .drop{display:grid;place-content:center}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0 12px}
+.disc{border-left:4px solid var(--line);padding:6px 0 6px 18px;margin-top:24px;color:var(--mute)}.disc b{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.stat{border-top:3px solid var(--ink);padding-top:8px}.stat b{display:block;font:600 clamp(26px,3.4vw,34px)/1.1 Newsreader,serif}
+.stat span{font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:26px 16px;text-align:center;cursor:pointer;background:var(--bg)}
+.drop.on{border-color:var(--pen);background:color-mix(in srgb,var(--pen) 8%,var(--bg))}
+.drop b{display:block;font-size:18px}.drop small{color:var(--mute)}
+label{display:block;font-size:14px;font-weight:500;margin:14px 0 6px}
+input[type=text],textarea{width:100%;font:16px/1.4 inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+.chk{display:flex;gap:8px;align-items:center;font-weight:400;color:var(--mute)}.chk input{width:18px;height:18px}
+button{font:600 16px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 22px;border-radius:8px;border:0;background:var(--pen);color:#fff;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button.ghost{background:transparent;color:var(--pen);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.note{font-size:13px;color:var(--mute)}
+.pipe{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.pipe li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.pipe .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);font:600 15px Newsreader,serif}
+.pipe small{display:block;color:var(--mute);font-size:13px}
+.pipe .st{font-size:13px;color:var(--mute);white-space:nowrap}
+.pipe li.run{border-color:var(--pen)}.pipe li.run .ic{background:var(--pen);color:#fff;animation:p 1.2s infinite}
+.pipe li.done .ic{background:var(--ink);color:var(--bg)}.pipe li.err{border-color:var(--bad)}
+@keyframes p{50%{opacity:.55}}@media(prefers-reduced-motion:reduce){.pipe li.run .ic{animation:none}}
+.ladder{display:grid;gap:12px}
+.rung{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) 56px;gap:14px;align-items:center}
+.rung a{font-weight:600;color:var(--pen);text-decoration:none;border-bottom:2px solid transparent}
+.rung a:hover{border-color:var(--pen)}.rung a small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.bar{height:30px;background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pen);transition:width .8s}
+.rung b{font:600 24px Newsreader,serif;text-align:right}
+@media(max-width:560px){.rung{grid-template-columns:minmax(0,1fr) 48px}.rung .bar{grid-column:1/-1;grid-row:2}}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:18px 0}
+.big div{border-top:3px solid var(--ink);padding-top:8px}.big b{font:600 34px Newsreader,serif;display:block}.big span{font-size:13px;color:var(--mute)}
+.verdict{display:inline-block;background:var(--hi);color:#221418;font-weight:600;padding:2px 10px;border-radius:4px;font-size:14px}
+ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
+.readers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}
+.tag{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin:2px 4px 2px 0;background:var(--bg)}
+.feed{list-style:none;margin:0;padding:0}.feed li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.feed .sc{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute);font-size:14px}
+.hidden{display:none!important}
+.err{color:var(--bad)}
+.lesson{border-left:3px solid var(--pen);padding:4px 0 4px 18px;margin:22px 0}
+.lesson h4{font:600 17px "IBM Plex Sans",sans-serif;margin:14px 0 4px}.lesson p{max-width:70ch}
+.lesson code{background:var(--card);padding:0 4px;border-radius:4px}
+.sample{font-size:13px;color:var(--mute);margin-top:10px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><div class="brand"><h1>Legible</h1><p class="sub">Who can actually read your paper?</p></div>
+  <a class="lab" href="https://airship-lab.github.io/" target="_blank" rel="noopener" title="AIRSHIP Lab"><img src="airship-logo-white.png" alt="AIRSHIP Lab logo: an airship formed from interconnected nodes"><span>An AIRSHIP Lab project</span></a></div>
+  <nav class="nav">
+    <a href="#analyse" data-nav="analyse">Analyse</a><a href="#how-it-works" data-nav="how-it-works">How it works</a><a href="#agents" data-nav="agents">The agents</a><a href="#scoring" data-nav="scoring">Scoring</a><a href="#library" data-nav="library">My library</a><a href="#ledger" data-nav="ledger">Ledger</a>
+    <span class="pill"><b id="sN">–</b> papers analysed so far <i class="dot"></i></span>
+  </nav>
+</div></header>
+
+<main id="main">
+<section class="band" data-v="analyse" style="padding-top:28px"><div class="wrap">
+  <p class="lead">Drop in a PDF, or paste the text or LaTeX source, and click Analyse. Three blind readers (a student, an early-career academic and a field expert) report how far they got and which section lost them; an editor and a reviewer report on the writing and the science.</p>
+  <div class="card sub-card">
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-t="pdf" role="tab">PDF</button><button class="tab" data-t="text" role="tab">Text</button><button class="tab" data-t="latex" role="tab">LaTeX</button>
+    </div>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a PDF or text file">
+      <b>Drop a PDF here, or click to choose</b>
+      <small>Text is extracted in your browser; scanned PDFs need the Text tab.</small>
+    </div>
+    <textarea id="paste" class="hidden" placeholder="Paste the paper's text: abstract, introduction, methods… the more the better."></textarea>
+    <input type="file" id="file" accept=".pdf,.txt,.tex,.md,application/pdf,text/plain" class="hidden">
+    <label for="title">Title <span class="note">(optional, filled in from the paper)</span></label>
+    <input type="text" id="title">
+    <label for="key">Your Anthropic API key <span class="note">(stays in this browser; sent only to Anthropic)</span></label>
+    <input type="password" id="key" autocomplete="off" placeholder="sk-ant-…">
+    <label class="chk"><input type="checkbox" id="keyRemember" checked> Remember the key on this computer</label>
+    <p class="note" style="margin:4px 0 0">No key yet? Create one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--pen)">platform.claude.com</a>. A typical paper costs about 30¢ of API usage, plus about 15–20¢ for each set of background lectures you open.</p>
+    <div class="row"><button id="go">Analyse</button><button class="ghost" id="browse">Browse file…</button><span class="note" id="msg"></span></div>
+    <hr>
+    <label class="chk"><input type="checkbox" id="pub" checked> Count my paper in the public statistics (uncheck to opt out)</label>
+    <p class="note" style="margin:4px 0 0">Only anonymous counts and score ranges go into the shared counter. The paper's text stays in your browser and is sent only to Anthropic's API to run the panel.</p>
+  </div>
+  <h3 style="margin-top:28px">The panel</h3>
+  <ol class="pipe" id="pipe"></ol>
+  <ol class="log hidden" id="log" aria-live="polite"></ol>
+  <p class="note">The three readers use Claude Haiku 5.5 and never see each other's notes or the reviewer's report; the editor and reviewer use Claude Opus 5.5.</p>
+  <div class="disc"><b>Disclaimer.</b> Scores are the judgement of Claude agents playing each role, not of real readers or referees, and can vary between runs. Treat them as a second opinion on where a paper loses its audience, not as a verdict on its quality. Very long papers are cut to about the first 60,000 characters.</div>
+</div></section>
+
+<section class="band hidden" data-v="analyse" id="report" style="border-top:1px solid var(--line)"><div class="wrap">
+  <h2 id="rTitle"></h2>
+  <div id="rMeta" class="note"></div>
+  <div class="big" id="rBig"></div>
+  <h3>Readability by audience</h3>
+  <p class="note">Click an audience to open, in a new tab, the background lectures that reader needs before tackling the paper as written.</p>
+  <div class="ladder" id="ladder"></div>
+  <h3 style="margin-top:32px">What each reader took away</h3>
+  <div class="readers" id="rReaders"></div>
+  <h3 style="margin-top:40px">Editor and reviewer</h3>
+  <p class="note">How well the paper is written, and whether the science holds up.</p>
+  <div class="grid" style="margin-top:14px">
+    <div class="card" id="rEd"></div>
+    <div class="card" id="rRev"></div>
+  </div>
+  <p class="sample hidden" id="sampleNote">This is a sample report for a made-up paper, so you can see the layout before running your own.</p>
+</div></section>
+
+<section class="band" data-v="ledger" style="background:var(--card);border-top:1px solid var(--line)"><div class="wrap">
+  <h2>Everyone's papers, in numbers</h2>
+  <div class="stats" id="stats">
+    <div class="stat"><b id="sP">–</b><span>people who have used it</span></div>
+    <div class="stat"><b id="sU">–</b><span>average student score</span></div>
+    <div class="stat"><b id="sE">–</b><span>average expert score</span></div>
+    <div class="stat"><b id="sG">–</b><span>average expert–student gap</span></div>
+  </div>
+  <p class="note" id="statnote">Loading the shared counter…</p>
+</div><div class="wrap grid" style="margin-top:20px">
+  <div><h2>Average score by audience</h2><div class="ladder" id="avgLadder"></div>
+  <p class="note">Averages are worked out from anonymous score ranges (0–9, 10–19 and so on), so they are accurate to about 5 points.</p></div>
+  <div><h2>How scores spread</h2><div id="dist"></div><p class="note" id="fields"></p></div>
+</div></section>
+<section class="band" data-v="library"><div class="wrap">
+  <h2>My library</h2>
+  <p class="lead">Every paper you run is saved here automatically, with its full report and any background lectures you prepared. Only you can see your library.</p>
+  <div class="row" style="margin:0 0 18px"><input type="text" id="libQ" placeholder="Search your papers by title or field" style="max-width:420px" aria-label="Search your library"><span class="note" id="libNote"></span></div>
+  <div class="libgrid" id="lib"></div>
+  
+  <div class="disc" id="installHint"><b>Your library lives in this browser.</b> It is not uploaded anywhere, so it won't follow you to another computer, and clearing your browser data removes it. Use Copy summary to keep a record elsewhere.</div>
+</div></section>
+
+<section class="band" data-v="how-it-works"><div class="wrap">
+  <h2>How a paper moves through the panel</h2>
+  <p class="lead">Every agent is a separate Claude call that sees only the paper and its own brief. Nobody reads anybody else's report; the page assembles them at the end. The background lectures are written only when you ask for them.</p>
+  <div class="flow">
+    <div class="node"><b>Your paper</b><small>PDF text extracted in your browser, or pasted text or LaTeX. Up to about 60,000 characters.</small></div>
+    <div class="ar" aria-hidden="true">→</div>
+    <div class="lanes">
+      <div class="node"><b>Three blind readers</b><small>Student, early faculty, field expert, reading at the same time</small><span class="blind">Blind: no other agent's notes</span></div>
+      <div class="node ed"><b>Editor</b><small>How well written, by the "proofs from The Book" standard</small></div>
+      <div class="node ed"><b>Reviewer</b><small>Whether the science holds up</small></div>
+    </div>
+    <div class="ar" aria-hidden="true">→</div>
+    <div class="node"><b>Report</b><small>Readers' scores and the section that lost each of them first, then the editor's and reviewer's cards.</small></div>
+    <div class="ar" aria-hidden="true">→</div>
+    <div class="node"><b>Background lectures</b><small>Click an audience: a course planner picks the prerequisites, then lecturers write one short lesson each.</small></div>
+  </div>
+  <div class="steps">
+    <div><h3>Reading the file</h3><p>A PDF is turned into text on your own computer with pdf.js, up to 60 pages. Scanned PDFs have no text layer, so paste those instead. Equations come through as plain characters, which is why LaTeX source gives the agents the cleanest view of the maths.</p></div>
+    <div><h3>Five agents at once</h3><p>Using your own Anthropic API key, the page calls Claude directly from your browser. The three readers, the editor and the reviewer all start together and report back independently. The live log under the panel shows each one's report the moment it arrives, so a slow reviewer never holds up the readers.</p></div>
+    <div><h3>Structured reports</h3><p>Each agent answers in a fixed form: a score, its reasons, and for readers the takeaway in their own words, the section where they lost the thread, and the background they were missing. The form is on the agents tab.</p></div>
+    <div><h3>Assembling the report</h3><p>The page puts the readers first, because who can follow the paper is the main result. The editor's and reviewer's cards come last as supporting evidence.</p></div>
+    <div><h3>Lectures on demand</h3><p>Clicking an audience opens a new tab. A planner turns that reader's gaps into three to five prerequisite topics, and a lecturer for each topic writes a 300 to 450 word lesson pitched at that reader. Lessons teach the background, never the paper's own result, and are saved in your browser.</p></div>
+    <div><h3>The public counter</h3><p>After a run, unless you opt out, the page adds one to an anonymous public counter and records which ten-point range each reader's score fell in. No title, text or key is ever sent to it. The Ledger tab turns these into the averages and spreads.</p></div>
+  </div>
+  <div class="wip"><img src="airship-logo-white.png" alt="">
+    <p><b>A working version, continuously improved.</b> Legible is an evolving tool: the agents' briefs, scoring and lectures are refined as it is tested on real papers, so results may change between versions. Developed by Prof. Laura Schaposnik as part of the <a href="https://airship-lab.github.io/" target="_blank" rel="noopener" style="color:var(--pen)">AIRSHIP Lab</a> initiatives.</p></div>
+</div></section>
+
+<section class="band" data-v="agents"><div class="wrap">
+  <h2>The agents and their briefs</h2>
+  <p class="lead">These are the exact briefs each agent receives, with the paper's text added at the end. Every call starts fresh, with no memory of other papers or other agents.</p>
+  <div class="readers" id="agentCards" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"></div>
+</div></section>
+
+<section class="band" data-v="scoring"><div class="wrap" style="max-width:980px">
+  <h2>What the scores mean</h2>
+  <p class="lead">Every score is out of 100 and is an agent's own judgement. They are most useful compared with each other: the gap between the student and the expert says more than any single number.</p>
+  <table class="sc stack"><thead><tr><th>Score</th><th>Given by</th><th>What it measures</th></tr></thead><tbody>
+    <tr><td><b>Comprehension</b></td><td>Each blind reader</td><td>How much of the paper that reader genuinely understood, judged honestly for their stage. Comes with the section where they first lost the thread, as "Section x of n".</td></tr>
+    <tr><td><b>Expert–student gap</b></td><td>The page</td><td>Expert comprehension minus student comprehension. A wide gap means the paper is written for insiders; a narrow one means it carries its reader with it.</td></tr>
+    <tr><td><b>Writing quality</b></td><td>Editor</td><td>Overall quality of the prose, built from "From the Book" elegance, human voice, structure, clarity and definitions, each out of 10.</td></tr>
+    <tr><td><b>Science</b></td><td>Reviewer</td><td>Soundness, evidence and novelty, with a verdict from accept to reject. Shown last: a paper can be right and still unreadable.</td></tr>
+  </tbody></table>
+  <h3 style="margin-top:28px">Reading a comprehension score</h3>
+  <table class="sc stack"><thead><tr><th>Range</th><th>Roughly means</th></tr></thead><tbody>
+    <tr><td>90 to 100</td><td>Followed everything and could explain it to a colleague.</td></tr>
+    <tr><td>70 to 89</td><td>Followed the argument, with a few details taken on trust.</td></tr>
+    <tr><td>40 to 69</td><td>Got the gist and the main claim, lost in the technical core.</td></tr>
+    <tr><td>Below 40</td><td>Lost early; the paper assumes background this reader does not have.</td></tr>
+  </tbody></table>
+  <div class="disc"><b>Caveats.</b> The readers are Claude playing a career stage, not people, and the scores have not been checked against real readers. Two runs on the same paper can differ by several points. Very long papers are cut, so a reader may never reach the final sections.</div>
+</div></section>
+</main>
+
+<section class="band hidden" id="primer"><div class="wrap" style="max-width:860px">
+  <p><a href="#" id="back" style="color:var(--pen)">Back to the evaluator</a></p>
+  <h1 id="pTitle"></h1>
+  <p id="pSub" class="note" style="font-size:16px"></p>
+  <div class="row"><button id="pGo">Prepare the lectures</button><span class="note" id="pMsg"></span></div>
+  <div id="pBody"></div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+{
+const ART_URL = location.origin + location.pathname;
+const AUD = [
+ {k:"student",n:"Student",d:"final-year undergraduate or early PhD student",p:"a student in the same broad discipline as this paper, somewhere between a final-year undergraduate and a first-year PhD student. You have the discipline's core courses and some graduate material, and have read a handful of research papers, none in this exact subfield."},
+ {k:"faculty",n:"Early faculty",d:"assistant professor, adjacent subfield",p:"an assistant professor who works in an adjacent subfield of the same discipline. You are fluent in the discipline's general methods but do not follow this specific literature."},
+ {k:"expert",n:"Field expert",d:"senior researcher in this exact area",p:"a senior researcher who works in exactly this paper's research area and knows its literature, notation and standard results well."}];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v => { const n = Math.round(Number(v)); return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; };
+const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
+let paperText = "", sample = null, db = null, uid = null, current = null;
+
+const STAGES = [...AUD.map((a,i) => [String(i+1), a.n + " reader", "Blind read as a " + a.d]),
+ ["E","Editor","Judges the writing: elegance, human voice, clarity"],["R","Reviewer","Judges the science: soundness, evidence, novelty"]];
+function pipe(state){ $("pipe").innerHTML = STAGES.map((s,i) => `<li class="${state[i]||""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${({run:"reading…",done:"done",err:"failed"})[state[i]]||"waiting"}</span></li>`).join(""); }
+pipe([]);
+
+// ---------- file input ----------
+const drop = $("drop"), file = $("file");
+drop.onclick = () => file.click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("on"); };
+drop.ondragleave = () => drop.classList.remove("on");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("on"); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
+$("browse").onclick = () => file.click();
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
+  const t = b.dataset.t; $("drop").classList.toggle("hidden", t !== "pdf"); $("paste").classList.toggle("hidden", t === "pdf");
+  $("paste").placeholder = t === "latex" ? "Paste the LaTeX source (the .tex file's contents)." : "Paste the paper's text: abstract, introduction, methods… the more the better.";
+  if (t !== "pdf") { paperText = ""; $("paste").focus(); }
+});
+file.onchange = () => file.files[0] && readFile(file.files[0]);
+async function readFile(f){
+  $("msg").textContent = "Reading " + f.name + "…";
+  try {
+    if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
+      const lib = window.pdfjsLib; if (!lib) throw new Error("PDF reader did not load; paste the text instead.");
+      lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf = await lib.getDocument({data: await f.arrayBuffer()}).promise; let out = [];
+      for (let i = 1; i <= Math.min(pdf.numPages, 60); i++) {
+        const tc = await (await pdf.getPage(i)).getTextContent();
+        out.push(tc.items.map(t => t.str + (t.hasEOL ? "\n" : " ")).join(""));
+        $("msg").textContent = `Reading page ${i} of ${pdf.numPages}…`;
+      }
+      paperText = out.join("\n\n");
+    } else paperText = await f.text();
+    paperText = paperText.replace(/[ \t]+/g, " ").trim();
+    if (paperText.length < 500) throw new Error("Very little text came out of that file. If it is a scanned PDF, paste the text instead.");
+    $("paste").value = "";
+    $("msg").textContent = f.name + " is ready (" + paperText.length.toLocaleString() + " characters).";
+  } catch (e) { paperText = ""; $("msg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+
+// ---------- agents ----------
+const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.13.0/+esm";
+const MODELS = { quick: "claude-haiku-5-5", default: "claude-opus-5-5" };
+let clientP = null, clientKey = "";
+function apiKey(){ return ($("key").value || "").trim(); }
+async function client(){
+  const k = apiKey();
+  if (!k) throw new Error("Add your Anthropic API key above to run the panel.");
+  if (!clientP || clientKey !== k) {
+    clientKey = k;
+    clientP = import(SDK_URL).then(m => new m.default({ apiKey: k, dangerouslyAllowBrowser: true }));
+  }
+  return clientP;
+}
+function textOf(msg){
+  if (msg.stop_reason === "refusal") throw new Error("Claude declined to review this text.");
+  return (msg.content || []).filter(b => b.type === "text").map(b => b.text).join("");
+}
+function friendly(e){
+  const st = e?.status;
+  if (st === 401) return "Anthropic did not accept that API key. Check it and try again.";
+  if (st === 429) return "Your API key hit its rate limit. Wait a minute and try again.";
+  if (st === 400 && /credit/i.test(e.message || "")) return "Your Anthropic account is out of credit. Add credit at platform.claude.com.";
+  return e?.message || "Something went wrong.";
+}
+async function ask(prompt, tier, schema){
+  const c = await client(), model = MODELS[tier] || MODELS.default;
+  const base = { model, max_tokens: 16000, messages: [{ role: "user", content: prompt }],
+    output_config: { format: { type: "json_schema", schema } } };
+  let msg;
+  try {
+    msg = model === MODELS.default
+      ? await c.beta.messages.create({ ...base, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
+      : await c.messages.create(base);
+  } catch (e) {
+    if (e?.status === 400 && model === MODELS.default && !/credit/i.test(e.message || "")) msg = await c.messages.create(base);
+    else throw new Error(friendly(e));
+  }
+  return JSON.parse(textOf(msg));
+}
+const S = (props, req) => ({ type: "object", properties: props, required: req || Object.keys(props), additionalProperties: false });
+const STR = { type: "string" }, INT = { type: "integer" }, NUMB = { type: "number" }, ARR = x => ({ type: "array", items: x });
+const SCHEMA = {
+  rev: S({ title: STR, field: STR, subfield: STR, summary: STR, soundness: INT, evidence: INT, novelty: INT, science_score: INT,
+    verdict: { type: "string", enum: ["accept", "minor revision", "major revision", "reject"] }, strengths: ARR(STR), concerns: ARR(STR) }),
+  ed: S({ readability: INT, elegance: INT, human: INT, structure: INT, clarity: INT, definitions: INT, summary: STR, best: STR, worst: STR,
+    issues: ARR(S({ where: STR, problem: STR, fix: STR })), jargon: ARR(STR) }),
+  rdr: S({ score: INT, takeaway: STR, followed: STR, sections: INT, lost_section: INT, lost_name: STR, lost_at: STR, missing: ARR(STR), minutes: NUMB }),
+  plan: S({ topics: ARR(S({ title: STR, why: STR })) })
+};const REV = t => `You are a rigorous senior peer reviewer for a top journal in this paper's field. Judge the SCIENCE only, not the writing.
+Return only JSON: {"title": string (the paper's title), "field": string (broad discipline), "subfield": string, "summary": string (two sentences: what the paper claims and how), "soundness": 0-10, "evidence": 0-10, "novelty": 0-10, "science_score": 0-100, "verdict": "accept"|"minor revision"|"major revision"|"reject", "strengths": [3 short strings], "concerns": [3 short strings]}
+PAPER:\n${t}`;
+const EDT = t => `You are the handling editor of a distinguished journal, the kind that prizes beautiful exposition. The paper below has been submitted. Judge how WELL WRITTEN it is, not whether the science is right.
+Hold it to the standard Erdos meant by proofs "from The Book": does the paper find the most natural, economical route to its ideas, so that the argument feels inevitable once seen? And is it written humanly: does it motivate before formalising, give intuition and examples, say why each step is there, and sound like a person explaining an idea to another person rather than a list of results? Also weigh structure and signposting, sentence clarity, and whether terms and notation are defined before use.
+Return only JSON: {"readability": 0-100 (overall quality of the writing), "elegance": 0-10 (Book-like economy and inevitability of the argument), "human": 0-10 (motivation, intuition, a human voice), "structure": 0-10, "clarity": 0-10, "definitions": 0-10, "summary": string (three sentences: your judgement as editor), "best": string (the passage or idea that is most beautifully put, with its section, and why), "worst": string (the passage that most hides its idea, with its section, and why), "issues": [up to 5 {"where": string (section number and heading), "problem": string, "fix": string}], "jargon": [up to 10 undefined or heavy terms]}
+PAPER:\n${t}`;
+const RDR = (a,t) => `You are ${a.p} You are reading this paper cold, with no help, and must be honest about what you did not follow. Do not pretend to understand more than someone at your stage would.
+First note how the paper is divided into top-level sections, using its own numbering and headings (if unnumbered, count them in order).
+Return only JSON: {"score": 0-100 (how much of the paper you genuinely understood), "takeaway": string (the main result in one sentence, in your own words, as you understood it), "followed": string (what you could follow), "sections": integer (total number of top-level sections), "lost_section": integer (number of the section where you first lost the thread; 0 if you never did), "lost_name": string (that section's heading), "lost_at": string (what in that section lost you, and why; empty if nowhere), "missing": [up to 8 concepts, methods or notations you lacked the background for], "minutes": number (time you'd need to read it properly)}
+PAPER:\n${t}`;
+
+$("go").onclick = run;
+const t0 = { v: 0 };
+function log(i, text){
+  if (!t0.v) t0.v = Date.now();
+  const li = document.createElement("li"), s = Math.round((Date.now() - t0.v) / 1000);
+  li.innerHTML = `<time>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</time><b></b><span></span>`;
+  li.children[1].textContent = STAGES[i][1]; li.children[2].textContent = text;
+  $("log").appendChild(li); $("log").scrollTop = $("log").scrollHeight;
+}
+function summary(i, r){
+  if (!r) return "no answer";
+  if (i < AUD.length) return `comprehension ${num(r.score)}; ` + (r.lost_section ? `lost the thread at section ${r.lost_section}${r.sections ? " of " + r.sections : ""}${r.lost_name ? " (" + r.lost_name + ")" : ""}` : "never lost the thread") + ((r.missing || []).length ? `; missing ${r.missing.length} background topics` : "");
+  if (i === AUD.length) return `writing ${num(r.readability)}/100; elegance ${r.elegance ?? "–"}/10, human voice ${r.human ?? "–"}/10`;
+  return `science ${num(r.science_score)}/100; verdict: ${r.verdict || "none"}`;
+}
+async function run(){
+  const text = (paperText || $("paste").value).trim();
+  if (text.length < 500) { $("msg").innerHTML = '<span class="err">Add a paper first: at least a full abstract and introduction.</span>'; return; }
+  $("go").disabled = true; $("msg").textContent = "The panel is reading…"; t0.v = 0;
+  const st = []; pipe(st);
+  const long = text.slice(0, 60000);
+  $("log").innerHTML = ""; $("log").classList.remove("hidden"); let lastErr = "";
+  try { await client(); } catch (e) { $("msg").innerHTML = `<span class="err">${esc(e.message)}</span>`; $("go").disabled = false; return; }
+  try { if ($("keyRemember").checked) localStorage.setItem("legible:key", apiKey()); else localStorage.removeItem("legible:key"); } catch (e) {}
+  const job = (i, f) => { st[i] = "run"; pipe(st); log(i, "started reading");
+    return f().then(r => { st[i] = "done"; pipe(st); log(i, summary(i, r)); return r; }, e => { st[i] = "err"; pipe(st); lastErr = e.message; log(i, "failed: " + (e.message || e.code || "no answer")); console.warn(e); return null; }); };
+  try {
+    const res = await Promise.all([...AUD.map((a,i) => job(i, () => ask(RDR(a, long), "quick", SCHEMA.rdr))),
+      job(3, () => ask(EDT(long), "default", SCHEMA.ed)), job(4, () => ask(REV(long), "default", SCHEMA.rev))]);
+    if (res.every(r => !r)) throw new Error(lastErr || "No agent answered. Check your API key and try again.");
+    const [r0, r1, r2, ed, rev] = res, rd = [r0, r1, r2];
+    current = { id: Date.now().toString(36), date: new Date().toLocaleDateString(), title: $("title").value.trim() || rev?.title || "Untitled paper",
+      rev: rev || {}, ed: ed || {}, readers: AUD.map((a,i) => rd[i] || {}), excerpt: text.slice(0, 14000), pub: $("pub").checked };
+    store.set("legible:latest", current); libSave(current);
+    sample = null; render(current); $("msg").textContent = "Done."; save(current);
+    $("report").scrollIntoView({behavior: "smooth"});
+  } catch (e) { $("msg").innerHTML = `<span class="err">${esc(e.message || e.code || "Something went wrong.")}</span>`; }
+  $("go").disabled = false;
+}
+
+// ---------- report ----------
+function primerHref(k){ return ART_URL ? ART_URL + "#primer-" + k : "#primer-" + k; }
+function render(c){
+  $("report").classList.remove("hidden"); $("sampleNote").classList.toggle("hidden", !c.isSample);
+  $("rTitle").textContent = c.title;
+  $("rMeta").textContent = [c.rev.field, c.rev.subfield, c.date].filter(Boolean).join(" · ");
+  const rs = c.readers.map(r => num(r.score));
+  $("rBig").innerHTML = [...AUD.map((a,i) => [rs[i], a.n.toLowerCase() + " comprehension"]),[num(c.ed.readability),"writing quality (editor)"]].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
+  $("ladder").innerHTML = AUD.map((a,i) => `<div class="rung"><a href="${primerHref(a.k)}" target="_blank" rel="noopener" data-k="${a.k}">${a.n}<small>${a.d}</small></a><div class="bar"><i style="width:${rs[i]}%"></i></div><b>${rs[i]}</b></div>`).join("");
+  const r = c.rev, e = c.ed, L = xs => `<ul class="tight">${(xs||[]).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  $("rRev").innerHTML = `<h3>Reviewer · science ${num(r.science_score)}/100</h3>${r.verdict ? `<span class="verdict">${esc(r.verdict)}</span>` : ""}
+   <p>${esc(r.summary)}</p><p class="note">Soundness ${esc(r.soundness ?? "–")}/10 · Evidence ${esc(r.evidence ?? "–")}/10 · Novelty ${esc(r.novelty ?? "–")}/10</p>
+   <b>Strengths</b>${L(r.strengths)}<p style="margin-bottom:0"><b>Concerns</b></p>${L(r.concerns)}`;
+  $("rEd").innerHTML = `<h3>Editor · writing ${num(e.readability)}/100</h3><p>${esc(e.summary)}</p>
+   <p class="note">"From the Book" elegance ${esc(e.elegance ?? "–")}/10 · Human voice ${esc(e.human ?? "–")}/10 · Structure ${esc(e.structure ?? "–")}/10 · Clarity ${esc(e.clarity ?? "–")}/10 · Definitions ${esc(e.definitions ?? "–")}/10</p>
+   ${e.best ? `<p><b>Best put:</b> ${esc(e.best)}</p>` : ""}${e.worst ? `<p><b>Most hidden:</b> ${esc(e.worst)}</p>` : ""}
+   <b>Fixes worth making</b><ul class="tight">${(e.issues||[]).map(x => `<li><b>${esc(x.where)}:</b> ${esc(x.problem)} <i>${esc(x.fix)}</i></li>`).join("")}</ul>
+   ${(e.jargon||[]).length ? `<p style="margin-bottom:0"><b>Heavy or undefined terms</b></p>${e.jargon.map(j => `<span class="tag">${esc(j)}</span>`).join("")}` : ""}`;
+  $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>
+   <p><b>Takeaway:</b> ${esc(x.takeaway || "No answer.")}</p>
+   <p><b>Lost at:</b> ${x.lost_section ? `Section ${esc(x.lost_section)}${x.sections ? " of " + esc(x.sections) : ""}${x.lost_name ? " (" + esc(x.lost_name) + ")" : ""}. ` : (x.lost_at ? "" : "Never lost the thread.")}${esc(x.lost_at || "")}</p>
+   ${(x.missing||[]).length ? `<p style="margin-bottom:4px"><b>Background they were missing</b></p>${x.missing.map(m => `<span class="tag">${esc(m)}</span>`).join("")}` : ""}
+   ${x.minutes ? `<p class="note">About ${esc(Math.round(x.minutes))} minutes to read properly.</p>` : ""}</div>`).join("");
+}
+
+// ---------- shared ledger ----------
+const COUNTER = "https://abacus.jasoncameron.dev", NS = "legible-airship-lab";
+const ckey = (k, b) => `${k}-b${b}`;
+async function hit(key){ const r = await fetch(`${COUNTER}/hit/${NS}/${key}`); if (!r.ok) throw new Error("counter " + r.status); return (await r.json()).value; }
+async function getC(key){ try { const r = await fetch(`${COUNTER}/get/${NS}/${key}`); if (!r.ok) return 0; return Number((await r.json()).value) || 0; } catch (e) { return 0; } }
+async function save(c){
+  if (!c.pub) return;
+  try {
+    const n = await hit("papers"); $("sN").textContent = Number(n).toLocaleString();
+    let first = false; try { first = !localStorage.getItem("legible:counted"); localStorage.setItem("legible:counted", "1"); } catch (e) {}
+    const jobs = c.readers.map((r, i) => hit(ckey(AUD[i].k, Math.min(9, Math.floor(num(r.score) / 10)))));
+    if (first) jobs.push(hit("people"));
+    await Promise.all(jobs.map(p => p.catch(() => {})));
+    statsLoaded = false;
+  } catch (e) { console.warn("counter failed", e); }
+}
+let statsLoaded = false;
+async function loadStats(){
+  if (statsLoaded) return; statsLoaded = true;
+  const keys = ["people", ...AUD.flatMap(a => [...Array(10).keys()].map(b => ckey(a.k, b)))];
+  const vals = await Promise.all(keys.map(getC)), get = k => vals[keys.indexOf(k)];
+  $("sP").textContent = get("people").toLocaleString();
+  const dist = AUD.map(a => [...Array(10).keys()].map(b => get(ckey(a.k, b))));
+  const av = dist.map(d => { const t = d.reduce((x, y) => x + y, 0); return t ? Math.round(d.reduce((s, v, b) => s + v * (b * 10 + 5), 0) / t) : null; });
+  if (av[0] == null) { $("statnote").textContent = "No papers counted yet."; return; }
+  $("sU").textContent = av[0]; $("sE").textContent = av[2]; $("sG").textContent = av[2] - av[0];
+  $("statnote").textContent = "These counters are shared by everyone who uses Legible.";
+  $("avgLadder").innerHTML = AUD.map((a, i) => `<div class="rung"><span><b style="font:600 16px 'IBM Plex Sans'">${a.n}</b></span><div class="bar"><i style="width:${av[i] ?? 0}%"></i></div><b>${av[i] ?? "–"}</b></div>`).join("");
+  $("dist").innerHTML = AUD.map((a, i) => { const d = dist[i], mx = Math.max(1, ...d);
+    return `<div style="margin-bottom:14px"><b style="font-size:14px">${a.n}</b><div class="hist">${d.map((v, b) => `<span title="${b * 10}–${b * 10 + 9}: ${v} papers"><i style="height:${Math.round(v / mx * 100)}%"></i></span>`).join("")}</div></div>`; }).join("") +
+    `<div class="hist-ax"><span>0</span><span>50</span><span>100</span></div>`;
+}
+function emptyLadder(){ $("avgLadder").innerHTML = AUD.map(a => `<div class="rung"><span><b style="font:600 16px 'IBM Plex Sans'">${a.n}</b></span><div class="bar"><i style="width:0"></i></div><b>–</b></div>`).join(""); }
+emptyLadder();
+(async () => {
+  try { const k = localStorage.getItem("legible:key"); if (k) $("key").value = k; } catch (e) {}
+  const n = await getC("papers"); $("sN").textContent = n.toLocaleString();
+})();
+
+// ---------- primer (lecturer agents) ----------
+function md(s){
+  return esc(s).split(/\n{2,}/).map(b => {
+    b = b.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+    if (/^#{1,4} /.test(b)) return `<h4>${b.replace(/^#+ /, "")}</h4>`;
+    if (/^[-*] /m.test(b)) return `<ul class="tight">${b.split(/\n/).map(l => `<li>${l.replace(/^[-*] /, "")}</li>`).join("")}</ul>`;
+    return `<p>${b.replace(/\n/g, "<br>")}</p>`;
+  }).join("");
+}
+async function loadLatest(){
+  let c = store.get("legible:latest");
+  if (!c && db && uid) { try { const s = await db.collection("data/users/" + uid).doc("latest").get(); if (s.exists) c = JSON.parse(s.data().json); } catch(e){} }
+  return c;
+}
+async function showPrimer(k){
+  const a = AUD.find(x => x.k === k); if (!a) return showMain();
+  $("main").classList.add("hidden"); $("primer").classList.remove("hidden");
+  $("pTitle").textContent = "Background for the " + a.n.toLowerCase() + " reader";
+  $("pBody").innerHTML = ""; $("pMsg").textContent = "";
+  const c = current || await loadLatest();
+  if (!c) { $("pSub").textContent = "Run a paper through the panel first, then click an audience."; $("pGo").classList.add("hidden"); return; }
+  $("pGo").classList.remove("hidden");
+  $("pSub").textContent = `For “${c.title}”. Lecturer agents teach what a ${a.d} needs to know first. They do not re-explain the paper itself.`;
+  const cached = store.get("legible:primer:" + c.id + ":" + k) || c.primers?.[k];
+  if (cached) { renderLessons(cached); $("pGo").textContent = "Prepare again"; } else $("pGo").textContent = "Prepare the lectures";
+  $("pGo").onclick = () => lecture(c, a);
+}
+function renderLessons(ls){ $("pBody").innerHTML = ls.map((l,i) => `<div class="lesson" id="les${i}"><h3>${i+1}. ${esc(l.title)}</h3><p class="note">${esc(l.why)}</p><div class="lb">${md(l.text || "")}</div></div>`).join(""); }
+async function lecture(c, a){
+  const i = AUD.indexOf(a), r = c.readers[i] || {};
+  $("pGo").disabled = true; $("pMsg").textContent = "The course planner is choosing topics…";
+  try {
+    const plan = await ask(`You plan a short prerequisite course for ${a.p}
+They are about to read the paper below (field: ${c.rev.field || "unknown"}; ${c.rev.subfield || ""}). A blind reader at this stage reported:
+- understood: ${r.followed || "n/a"}
+- got lost at: ${r.lost_at || "n/a"}
+- missing background: ${(r.missing || []).join("; ") || "n/a"}
+The editor flagged these heavy terms: ${(c.ed.jargon || []).join("; ")}
+Choose 3 to 5 PREREQUISITE topics this reader must learn to understand the paper as written. They must be background knowledge (concepts, methods, notation, standard results) that the paper assumes, NOT the paper's own contribution or argument. Order them so each builds on the last.
+Return JSON: {"topics":[{"title": string, "why": string (one sentence: where the paper relies on it)}]}
+PAPER EXCERPT:\n${c.excerpt.slice(0, 9000)}`, "quick", SCHEMA.plan);
+    const ls = (plan.topics || []).slice(0, 5).map(t => ({ title: String(t.title || ""), why: String(t.why || ""), text: "" }));
+    renderLessons(ls); $("pMsg").textContent = "Lecturers are writing…";
+    const cl = await client();
+    await Promise.all(ls.map((l, j) => cl.messages.stream({ model: MODELS.default, max_tokens: 16000, messages: [{ role: "user", content: `You are a gifted university lecturer. Write a self-contained mini-lecture on "${l.title}" for ${a.p}
+Context: they will next read a paper in ${c.rev.field || "this field"} (${c.rev.subfield || ""}) titled "${c.title}". It relies on this because: ${l.why}
+Teach the background itself; do not summarise or explain the paper's own results. 300 to 450 words. Pitch it exactly at this reader: start from what they already know. Include one small worked example or intuition, define notation the paper is likely to use, and end with a line "Where you'll meet it:" (what to look for in the paper) and a line "To go further:" naming one standard textbook chapter or classic source (no URLs).
+Use plain text with short paragraphs; use "- " for lists and **bold** for key terms. No preamble.` }] })
+      .on("text", (d, snap) => { l.text = snap; const el = document.querySelector("#les" + j + " .lb"); if (el) el.innerHTML = md(snap); })
+      .finalMessage().then(m => { l.text = textOf(m); })));
+    store.set("legible:primer:" + c.id + ":" + a.k, ls);
+    c.primers = { ...(c.primers || {}), [a.k]: ls }; libSave(c);
+    $("pMsg").textContent = "Done."; $("pGo").textContent = "Prepare again";
+  } catch (e) { $("pMsg").innerHTML = `<span class="err">${esc(friendly(e))}</span>`; }
+  $("pGo").disabled = false;
+}
+const VIEWS = ["analyse", "how-it-works", "agents", "scoring", "library", "ledger"];
+function showMain(v){
+  v = VIEWS.includes(v) ? v : "analyse";
+  $("primer").classList.add("hidden"); $("main").classList.remove("hidden");
+  document.querySelectorAll("[data-v]").forEach(x => x.style.display = x.dataset.v === v ? "" : "none");
+  document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === v));
+  if (v === "ledger") loadStats();
+}
+$("back").onclick = e => { e.preventDefault(); location.hash = "analyse"; };
+function route(){ const h = location.hash.slice(1), m = h.match(/^primer-(\w+)$/);
+  if (m) { document.querySelectorAll("[data-nav]").forEach(a => a.classList.remove("on")); showPrimer(m[1]); } else { showMain(h); scrollTo(0, 0); } }
+// ---------- my library ----------
+let lib = store.get("legible:lib") || [];
+const libColl = () => null;
+async function libSave(c){
+  if (!c || c.isSample) return;
+  const entry = { id: c.id, savedAt: Date.now(), json: JSON.stringify(c) };
+  lib = [entry, ...lib.filter(e => e.id !== c.id)].slice(0, 60);
+  store.set("legible:lib", lib); libRender();
+  const col = libColl(); if (col) { try { await col.doc(c.id).set(entry); $("libNote").textContent = ""; } catch (e) { $("libNote").textContent = "Saved in this browser only: the library could not reach your account."; } }
+}
+async function libLoad(){
+  const col = libColl(); if (!col) { libRender(); return; }
+  try {
+    const snap = await col.get(), remote = snap.docs.map(d => d.data()).filter(e => e && e.id && e.json);
+    const byId = new Map(); [...lib, ...remote].forEach(e => { const o = byId.get(e.id); if (!o || (e.savedAt || 0) > (o.savedAt || 0)) byId.set(e.id, e); });
+    lib = [...byId.values()].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)).slice(0, 60);
+    store.set("legible:lib", lib);
+    for (const e of lib) if (!remote.find(r => r.id === e.id && (r.savedAt || 0) >= (e.savedAt || 0))) col.doc(e.id).set(e).catch(() => {});
+  } catch (e) { $("libNote").textContent = "Showing papers saved in this browser."; }
+  libRender();
+}
+function parse(e){ try { return JSON.parse(e.json); } catch (x) { return null; } }
+function libRender(){
+  const q = ($("libQ").value || "").toLowerCase().trim();
+  const items = lib.map(e => [e, parse(e)]).filter(([e, c]) => c && (!q || (c.title + " " + (c.rev?.field || "") + " " + (c.rev?.subfield || "")).toLowerCase().includes(q)));
+  if (!lib.length) { $("lib").innerHTML = `<div class="card"><h3>No papers yet</h3><p class="note">Run a paper on the Analyse tab and it will appear here with its report.</p><a href="#analyse" style="color:var(--pen);font-weight:600">Analyse a paper</a></div>`; return; }
+  if (!items.length) { $("lib").innerHTML = `<p class="note">No papers match that search.</p>`; return; }
+  $("lib").innerHTML = items.map(([e, c]) => `<div class="card" data-id="${esc(e.id)}"><h3>${esc(c.title)}</h3>
+    <p class="note" style="margin:0">${esc([c.rev?.field, c.rev?.subfield].filter(Boolean).join(" · "))}${c.rev?.field ? " · " : ""}${esc(new Date(e.savedAt).toLocaleDateString())}</p>
+    <div class="mini">${AUD.map((a, i) => `<div><b>${num(c.readers?.[i]?.score)}</b>${esc(a.n)}</div>`).join("")}</div>
+    <p class="note" style="margin:0">Writing ${num(c.ed?.readability)} · Science ${num(c.rev?.science_score)}${c.primers ? " · lectures for " + Object.keys(c.primers).map(k => AUD.find(a => a.k === k)?.n.toLowerCase()).filter(Boolean).join(", ") : ""}</p>
+    <div class="row"><button data-act="open">Open report</button><button class="ghost" data-act="copy">Copy summary</button><button class="ghost" data-act="del">Delete</button></div>
+    <p class="note" style="margin:8px 0 0">Background: ${AUD.map(a => `<a class="bg" data-act="primer" data-k="${a.k}" href="${primerHref(a.k)}" target="_blank" rel="noopener">${a.n}</a>`).join(" · ")}</p></div>`).join("");
+}
+$("libQ").oninput = libRender;
+$("lib").addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act]"), card = ev.target.closest("[data-id]"); if (!b || !card) return;
+  const e = lib.find(x => x.id === card.dataset.id), c = e && parse(e); if (!c) return;
+  const act = b.dataset.act;
+  if (act === "primer") { current = c; store.set("legible:latest", c); if (!ART_URL) { ev.preventDefault(); location.hash = "primer-" + b.dataset.k; } return; }
+  if (act === "open") { current = c; store.set("legible:latest", c); render(c); location.hash = "analyse"; setTimeout(() => $("report").scrollIntoView({behavior: "smooth"}), 50); }
+  if (act === "copy") {
+    const t = [c.title, [c.rev?.field, c.rev?.subfield].filter(Boolean).join(", "), "",
+      ...AUD.map((a, i) => { const r = c.readers?.[i] || {}; return `${a.n}: ${num(r.score)}/100` + (r.lost_section ? `, lost at section ${r.lost_section}${r.sections ? " of " + r.sections : ""}${r.lost_name ? " (" + r.lost_name + ")" : ""}` : ", never lost the thread"); }),
+      `Writing (editor): ${num(c.ed?.readability)}/100. ${c.ed?.summary || ""}`, `Science (reviewer): ${num(c.rev?.science_score)}/100, ${c.rev?.verdict || ""}. ${c.rev?.summary || ""}`, "", "Analysed with Legible, an AIRSHIP Lab project"].join("\n");
+    try { await navigator.clipboard.writeText(t); b.textContent = "Copied"; } catch (x) { b.textContent = "Copy failed"; }
+    setTimeout(() => b.textContent = "Copy summary", 1800);
+  }
+  if (act === "del") {
+    if (!b.classList.contains("danger")) { b.classList.add("danger"); b.textContent = "Confirm delete"; setTimeout(() => { if (b.isConnected) { b.classList.remove("danger"); b.textContent = "Delete"; } }, 4000); return; }
+    lib = lib.filter(x => x.id !== e.id); store.set("legible:lib", lib); libRender();
+    const col = libColl(); if (col) col.doc(e.id).delete().catch(() => {});
+  }
+});
+libRender();
+
+
+const ph = "[the paper's text goes here]";
+const BRIEFS = [...AUD.map(a => [a.n + " reader", "Claude Haiku 5.5", "Blind: sees only the paper", RDR(a, ph)]),
+  ["Editor", "Claude Opus 5.5", "Sees only the paper", EDT(ph)], ["Reviewer", "Claude Opus 5.5", "Sees only the paper", REV(ph)],
+  ["Course planner", "Claude Haiku 5.5", "Sees one reader's gaps, the editor's jargon list and the paper's opening", "Chooses 3 to 5 prerequisite topics the reader must learn first, ordered so each builds on the last. Background only, never the paper's own contribution."],
+  ["Lecturers", "Claude Opus 5.5, one per topic", "Sees the topic, why the paper needs it, and the reader's stage", "Writes a 300 to 450 word mini-lecture from what the reader already knows, with a worked example, the notation the paper is likely to use, where it shows up in the paper, and one classic source to go further."]];
+$("agentCards").innerHTML = BRIEFS.map(b => `<div class="card"><h3>${esc(b[0])}</h3><p class="note">${esc(b[1])} · ${esc(b[2])}</p>${b[3].length > 400 ? `<details><summary>Full brief</summary><pre class="brief">${esc(b[3])}</pre></details>` : `<p>${esc(b[3])}</p>`}</div>`).join("");
+window.addEventListener("hashchange", route);
+document.addEventListener("click", e => {
+  const l = e.target.closest(".rung a[data-k]");
+  if (l && !ART_URL) { e.preventDefault(); location.hash = "primer-" + l.dataset.k; }
+});
+
+// ---------- sample report so the page opens mid-use ----------
+const SAMPLE = { isSample: true, id: "sample", date: "", title: "Sparse attention routing for low-resource speech recognition",
+ rev: { field: "Computer science", subfield: "Speech recognition", verdict: "minor revision", soundness: 7, evidence: 6, novelty: 7, science_score: 71,
+  summary: "The paper proposes routing each audio frame to a small subset of attention heads, cutting compute by 40% with a small word-error-rate cost. Experiments cover six low-resource languages.",
+  strengths: ["Clear compute savings on realistic hardware", "Ablations isolate the routing component", "Code and configs released"],
+  concerns: ["Only one baseline family compared", "No variance across seeds", "Gains shrink on the largest language"] },
+ ed: { readability: 58, elegance: 5, human: 4, structure: 7, clarity: 5, definitions: 4, summary: "Well organised, and the central idea is a good one, but the paper reaches it by the long road. Notation arrives before motivation, so the reader meets the routing equation before knowing what problem it solves. Once the idea lands it is simple; the writing should let it land sooner.",
+  best: "Section 5.2, the one-paragraph analogy between routing and a hospital triage desk, which makes the load-balancing term feel necessary.",
+  worst: "Section 3.1, where three pages of notation precede any statement of what the method is for.",
+  issues: [{ where: "Section 3.1 (Method)", problem: "Routing equation appears before any intuition.", fix: "Lead with a one-paragraph picture of the idea." }, { where: "Section 4 (Experiments), Table 2", problem: "WER and RTF unexplained in caption.", fix: "Define both in the caption." }],
+  jargon: ["WER", "RTF", "top-k gating", "CTC loss", "conformer"] },
+ readers: [ { score: 44, takeaway: "Routing each audio frame to only a few attention heads makes speech recognition cheaper with little accuracy loss.", sections: 7, lost_section: 3, lost_name: "Method", lost_at: "The routing equations and why a load-balancing loss is needed.", missing: ["mixture of experts", "CTC loss", "conformer blocks", "word error rate"], minutes: 90 },
+  { score: 78, takeaway: "Sparse head routing trades a small WER increase for a 40% FLOP reduction.", sections: 7, lost_section: 4, lost_name: "Experiments", lost_at: "How real-time factor was measured across hardware.", missing: ["real-time factor conventions"], minutes: 35 },
+  { score: 91, takeaway: "A mixture-of-heads conformer with a balancing loss; solid but narrow baselines.", sections: 7, lost_section: null, lost_at: "", missing: [], minutes: 20 } ] };
+if (!location.hash.startsWith("#primer-")) render(SAMPLE);
+route();
+}
+</script>
+</body>
+</html>
