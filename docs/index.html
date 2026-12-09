@@ -93,6 +93,8 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:transparent;co
 .pipe small{display:block;color:var(--mute);font-size:13px}
 .pipe .st{font-size:13px;color:var(--mute);white-space:nowrap}
 .pipe li.run{border-color:var(--pen)}.pipe li.run .ic{background:var(--pen);color:#fff;animation:p 1.2s infinite}
+.pipe li.lock{opacity:.6}.pipe li.lock .st{color:var(--pen)}
+.locked{border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--mute)}
 .pipe li.done .ic{background:var(--ink);color:var(--bg)}.pipe li.err{border-color:var(--bad)}
 @keyframes p{50%{opacity:.55}}@media(prefers-reduced-motion:reduce){.pipe li.run .ic{animation:none}}
 .ladder{display:grid;gap:12px}
@@ -144,10 +146,10 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
     <input type="file" id="file" accept=".pdf,.txt,.tex,.md,application/pdf,text/plain" class="hidden">
     <label for="title">Title <span class="note">(optional, filled in from the paper)</span></label>
     <input type="text" id="title">
-    <label for="key">Your Anthropic API key <span class="note">(stays in this browser; sent only to Anthropic)</span></label>
+    <label for="key">Your Anthropic API key <span class="note">(optional; stays in this browser and is sent only to Anthropic)</span></label>
     <input type="password" id="key" autocomplete="off" placeholder="sk-ant-…">
     <label class="chk"><input type="checkbox" id="keyRemember" checked> Remember the key on this computer</label>
-    <p class="note" style="margin:4px 0 0">No key yet? Create one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--pen)">platform.claude.com</a>. A typical paper costs about 30¢ of API usage, plus about 15–20¢ for each set of background lectures you open.</p>
+    <p class="note" style="margin:4px 0 0">No key yet? Create one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--pen)">platform.claude.com</a>. <b>The three blind readers are free</b>, no key needed. Add your own key to also get the editor's and reviewer's reports and the background lectures: about 30¢ of API usage per paper, plus 15–20¢ for each set of lectures you open.</p>
     <div class="row"><button id="go">Analyse</button><button class="ghost" id="browse">Browse file…</button><span class="note" id="msg"></span></div>
     <hr>
     <label class="chk"><input type="checkbox" id="pub" checked> Count my paper in the public statistics (uncheck to opt out)</label>
@@ -259,6 +261,8 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   <p><a href="#" id="back" style="color:var(--pen)">Back to the evaluator</a></p>
   <h1 id="pTitle"></h1>
   <p id="pSub" class="note" style="font-size:16px"></p>
+  <div id="pKeyBox" class="hidden"><label for="pKey">Your Anthropic API key <span class="note">(lectures run on your own key: about 15–20¢ per set)</span></label>
+  <input type="password" id="pKey" autocomplete="off" placeholder="sk-ant-…" style="max-width:420px"></div>
   <div class="row"><button id="pGo">Prepare the lectures</button><span class="note" id="pMsg"></span></div>
   <div id="pBody"></div>
 </div></section>
@@ -279,7 +283,7 @@ let paperText = "", sample = null, db = null, uid = null, current = null;
 
 const STAGES = [...AUD.map((a,i) => [String(i+1), a.n + " reader", "Blind read as a " + a.d]),
  ["E","Editor","Judges the writing: elegance, human voice, clarity"],["R","Reviewer","Judges the science: soundness, evidence, novelty"]];
-function pipe(state){ $("pipe").innerHTML = STAGES.map((s,i) => `<li class="${state[i]||""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${({run:"reading…",done:"done",err:"failed"})[state[i]]||"waiting"}</span></li>`).join(""); }
+function pipe(state){ $("pipe").innerHTML = STAGES.map((s,i) => `<li class="${state[i]||""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${({run:"reading…",done:"done",err:"failed",lock:"needs your key"})[state[i]]||"waiting"}</span></li>`).join(""); }
 pipe([]);
 
 // ---------- file input ----------
@@ -319,13 +323,15 @@ async function readFile(f){
 }
 
 // ---------- agents ----------
+// Free tier: URL of the Cloudflare worker that runs the three readers on the owner's key ("" = off).
+const WORKER_URL = "";
 const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.13.0/+esm";
 const MODELS = { quick: "claude-haiku-5-5", default: "claude-opus-5-5" };
 let clientP = null, clientKey = "";
-function apiKey(){ return ($("key").value || "").trim(); }
+function apiKey(){ return ($("key").value || $("pKey").value || "").trim(); }
 async function client(){
   const k = apiKey();
-  if (!k) throw new Error("Add your Anthropic API key above to run the panel.");
+  if (!k) throw new Error("Add your Anthropic API key to unlock this.");
   if (!clientP || clientKey !== k) {
     clientKey = k;
     clientP = import(SDK_URL).then(m => new m.default({ apiKey: k, dangerouslyAllowBrowser: true }));
@@ -343,6 +349,13 @@ function friendly(e){
   if (st === 400 && /credit/i.test(e.message || "")) return "Your Anthropic account is out of credit. Add credit at platform.claude.com.";
   return e?.message || "Something went wrong.";
 }
+async function freeRead(a, text){
+  const r = await fetch(WORKER_URL + "/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ audience: a.k, text }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "The free reader is unavailable right now.");
+  return j;
+}
+const readWith = (a, text) => apiKey() ? ask(RDR(a, text), "quick", SCHEMA.rdr) : freeRead(a, text);
 async function ask(prompt, tier, schema){
   const c = await client(), model = MODELS[tier] || MODELS.default;
   const base = { model, max_tokens: 16000, messages: [{ role: "user", content: prompt }],
@@ -401,16 +414,18 @@ async function run(){
   const st = []; pipe(st);
   const long = text.slice(0, 60000);
   $("log").innerHTML = ""; $("log").classList.remove("hidden"); let lastErr = "";
-  try { await client(); } catch (e) { $("msg").innerHTML = `<span class="err">${esc(e.message)}</span>`; $("go").disabled = false; return; }
-  try { if ($("keyRemember").checked) localStorage.setItem("legible:key", apiKey()); else localStorage.removeItem("legible:key"); } catch (e) {}
+  const keyed = !!apiKey();
+  if (!keyed && !WORKER_URL) { $("msg").innerHTML = '<span class="err">The free readers are not switched on yet. Add your own Anthropic API key to run the panel.</span>'; $("go").disabled = false; return; }
+  try { if (keyed && $("keyRemember").checked) localStorage.setItem("legible:key", apiKey()); else if (!$("keyRemember").checked) localStorage.removeItem("legible:key"); } catch (e) {}
   const job = (i, f) => { st[i] = "run"; pipe(st); log(i, "started reading");
     return f().then(r => { st[i] = "done"; pipe(st); log(i, summary(i, r)); return r; }, e => { st[i] = "err"; pipe(st); lastErr = e.message; log(i, "failed: " + (e.message || e.code || "no answer")); console.warn(e); return null; }); };
   try {
-    const res = await Promise.all([...AUD.map((a,i) => job(i, () => ask(RDR(a, long), "quick", SCHEMA.rdr))),
-      job(3, () => ask(EDT(long), "default", SCHEMA.ed)), job(4, () => ask(REV(long), "default", SCHEMA.rev))]);
-    if (res.every(r => !r)) throw new Error(lastErr || "No agent answered. Check your API key and try again.");
+    const locked = i => { st[i] = "lock"; pipe(st); log(i, "skipped: add your own API key to get this report"); return Promise.resolve(null); };
+    const res = await Promise.all([...AUD.map((a,i) => job(i, () => readWith(a, long))),
+      keyed ? job(3, () => ask(EDT(long), "default", SCHEMA.ed)) : locked(3), keyed ? job(4, () => ask(REV(long), "default", SCHEMA.rev)) : locked(4)]);
+    if (res.slice(0, 3).every(r => !r)) throw new Error(lastErr || "No reader answered. Try again in a minute.");
     const [r0, r1, r2, ed, rev] = res, rd = [r0, r1, r2];
-    current = { id: Date.now().toString(36), date: new Date().toLocaleDateString(), title: $("title").value.trim() || rev?.title || "Untitled paper",
+    current = { id: Date.now().toString(36), date: new Date().toLocaleDateString(), title: $("title").value.trim() || rev?.title || guessTitle(text),
       rev: rev || {}, ed: ed || {}, readers: AUD.map((a,i) => rd[i] || {}), excerpt: text.slice(0, 14000), pub: $("pub").checked };
     store.set("legible:latest", current); libSave(current);
     sample = null; render(current); $("msg").textContent = "Done."; save(current);
@@ -420,23 +435,27 @@ async function run(){
 }
 
 // ---------- report ----------
+function guessTitle(t){ const l = t.split(/\n/).map(x => x.trim()).find(x => x.length > 12 && x.length < 200); return l || "Untitled paper"; }
 function primerHref(k){ return ART_URL ? ART_URL + "#primer-" + k : "#primer-" + k; }
 function render(c){
   $("report").classList.remove("hidden"); $("sampleNote").classList.toggle("hidden", !c.isSample);
   $("rTitle").textContent = c.title;
   $("rMeta").textContent = [c.rev.field, c.rev.subfield, c.date].filter(Boolean).join(" · ");
   const rs = c.readers.map(r => num(r.score));
-  $("rBig").innerHTML = [...AUD.map((a,i) => [rs[i], a.n.toLowerCase() + " comprehension"]),[num(c.ed.readability),"writing quality (editor)"]].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
+  $("rBig").innerHTML = [...AUD.map((a,i) => [rs[i], a.n.toLowerCase() + " comprehension"]),[c.ed.readability == null ? "–" : num(c.ed.readability),"writing quality (editor)"]].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
   $("ladder").innerHTML = AUD.map((a,i) => `<div class="rung"><a href="${primerHref(a.k)}" target="_blank" rel="noopener" data-k="${a.k}">${a.n}<small>${a.d}</small></a><div class="bar"><i style="width:${rs[i]}%"></i></div><b>${rs[i]}</b></div>`).join("");
+  const lockedCard = who => `<h3>${who}</h3><div class="locked">Add your own Anthropic API key on the Analyse tab and run the paper again to get the ${who.toLowerCase()}'s report.</div>`;
   const r = c.rev, e = c.ed, L = xs => `<ul class="tight">${(xs||[]).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   $("rRev").innerHTML = `<h3>Reviewer · science ${num(r.science_score)}/100</h3>${r.verdict ? `<span class="verdict">${esc(r.verdict)}</span>` : ""}
    <p>${esc(r.summary)}</p><p class="note">Soundness ${esc(r.soundness ?? "–")}/10 · Evidence ${esc(r.evidence ?? "–")}/10 · Novelty ${esc(r.novelty ?? "–")}/10</p>
    <b>Strengths</b>${L(r.strengths)}<p style="margin-bottom:0"><b>Concerns</b></p>${L(r.concerns)}`;
+  if (r.science_score == null) $("rRev").innerHTML = lockedCard("Reviewer");
   $("rEd").innerHTML = `<h3>Editor · writing ${num(e.readability)}/100</h3><p>${esc(e.summary)}</p>
    <p class="note">"From the Book" elegance ${esc(e.elegance ?? "–")}/10 · Human voice ${esc(e.human ?? "–")}/10 · Structure ${esc(e.structure ?? "–")}/10 · Clarity ${esc(e.clarity ?? "–")}/10 · Definitions ${esc(e.definitions ?? "–")}/10</p>
    ${e.best ? `<p><b>Best put:</b> ${esc(e.best)}</p>` : ""}${e.worst ? `<p><b>Most hidden:</b> ${esc(e.worst)}</p>` : ""}
    <b>Fixes worth making</b><ul class="tight">${(e.issues||[]).map(x => `<li><b>${esc(x.where)}:</b> ${esc(x.problem)} <i>${esc(x.fix)}</i></li>`).join("")}</ul>
    ${(e.jargon||[]).length ? `<p style="margin-bottom:0"><b>Heavy or undefined terms</b></p>${e.jargon.map(j => `<span class="tag">${esc(j)}</span>`).join("")}` : ""}`;
+  if (e.readability == null) $("rEd").innerHTML = lockedCard("Editor");
   $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>
    <p><b>Takeaway:</b> ${esc(x.takeaway || "No answer.")}</p>
    <p><b>Lost at:</b> ${x.lost_section ? `Section ${esc(x.lost_section)}${x.sections ? " of " + esc(x.sections) : ""}${x.lost_name ? " (" + esc(x.lost_name) + ")" : ""}. ` : (x.lost_at ? "" : "Never lost the thread.")}${esc(x.lost_at || "")}</p>
@@ -447,10 +466,16 @@ function render(c){
 // ---------- shared ledger ----------
 const COUNTER = "https://abacus.jasoncameron.dev", NS = "legible-airship-lab";
 const ckey = (k, b) => `${k}-b${b}`;
+async function workerCount(c, first){
+  const r = await fetch(WORKER_URL + "/count", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scores: c.readers.map(x => num(x.score)), first }) });
+  if (r.ok) { const st = await r.json(); $("sN").textContent = Number(st.papers || 0).toLocaleString(); }
+}
+async function workerStats(){ try { const r = await fetch(WORKER_URL + "/stats"); return r.ok ? await r.json() : {}; } catch (e) { return {}; } }
 async function hit(key){ const r = await fetch(`${COUNTER}/hit/${NS}/${key}`); if (!r.ok) throw new Error("counter " + r.status); return (await r.json()).value; }
 async function getC(key){ try { const r = await fetch(`${COUNTER}/get/${NS}/${key}`); if (!r.ok) return 0; return Number((await r.json()).value) || 0; } catch (e) { return 0; } }
 async function save(c){
-  if (!c.pub) return;
+  if (!c.pub || c.readers.some(r => r.score == null)) return;
+  if (WORKER_URL) { let first = false; try { first = !localStorage.getItem("legible:counted"); localStorage.setItem("legible:counted", "1"); } catch (e) {} statsLoaded = false; return workerCount(c, first).catch(() => {}); }
   try {
     const n = await hit("papers"); $("sN").textContent = Number(n).toLocaleString();
     let first = false; try { first = !localStorage.getItem("legible:counted"); localStorage.setItem("legible:counted", "1"); } catch (e) {}
@@ -464,7 +489,9 @@ let statsLoaded = false;
 async function loadStats(){
   if (statsLoaded) return; statsLoaded = true;
   const keys = ["people", ...AUD.flatMap(a => [...Array(10).keys()].map(b => ckey(a.k, b)))];
-  const vals = await Promise.all(keys.map(getC)), get = k => vals[keys.indexOf(k)];
+  let get;
+  if (WORKER_URL) { const st = await workerStats(); get = k => Number(st[k]) || 0; }
+  else { const vals = await Promise.all(keys.map(getC)); get = k => vals[keys.indexOf(k)]; }
   $("sP").textContent = get("people").toLocaleString();
   const dist = AUD.map(a => [...Array(10).keys()].map(b => get(ckey(a.k, b))));
   const av = dist.map(d => { const t = d.reduce((x, y) => x + y, 0); return t ? Math.round(d.reduce((s, v, b) => s + v * (b * 10 + 5), 0) / t) : null; });
@@ -480,7 +507,7 @@ function emptyLadder(){ $("avgLadder").innerHTML = AUD.map(a => `<div class="run
 emptyLadder();
 (async () => {
   try { const k = localStorage.getItem("legible:key"); if (k) $("key").value = k; } catch (e) {}
-  const n = await getC("papers"); $("sN").textContent = n.toLocaleString();
+  const n = WORKER_URL ? Number((await workerStats()).papers) || 0 : await getC("papers"); $("sN").textContent = n.toLocaleString();
 })();
 
 // ---------- primer (lecturer agents) ----------
@@ -508,11 +535,13 @@ async function showPrimer(k){
   $("pSub").textContent = `For “${c.title}”. Lecturer agents teach what a ${a.d} needs to know first. They do not re-explain the paper itself.`;
   const cached = store.get("legible:primer:" + c.id + ":" + k) || c.primers?.[k];
   if (cached) { renderLessons(cached); $("pGo").textContent = "Prepare again"; } else $("pGo").textContent = "Prepare the lectures";
-  $("pGo").onclick = () => lecture(c, a);
+  $("pKeyBox").classList.toggle("hidden", !!apiKey());
+  $("pGo").onclick = () => { try { if ($("pKey").value.trim()) localStorage.setItem("legible:key", $("pKey").value.trim()); } catch (e) {} lecture(c, a); };
 }
 function renderLessons(ls){ $("pBody").innerHTML = ls.map((l,i) => `<div class="lesson" id="les${i}"><h3>${i+1}. ${esc(l.title)}</h3><p class="note">${esc(l.why)}</p><div class="lb">${md(l.text || "")}</div></div>`).join(""); }
 async function lecture(c, a){
   const i = AUD.indexOf(a), r = c.readers[i] || {};
+  if (!apiKey()) { $("pKeyBox").classList.remove("hidden"); $("pMsg").innerHTML = '<span class="err">Add your Anthropic API key to prepare the lectures.</span>'; return; }
   $("pGo").disabled = true; $("pMsg").textContent = "The course planner is choosing topics…";
   try {
     const plan = await ask(`You plan a short prerequisite course for ${a.p}
@@ -608,8 +637,8 @@ libRender();
 
 
 const ph = "[the paper's text goes here]";
-const BRIEFS = [...AUD.map(a => [a.n + " reader", "Claude Haiku 5.5", "Blind: sees only the paper", RDR(a, ph)]),
-  ["Editor", "Claude Opus 5.5", "Sees only the paper", EDT(ph)], ["Reviewer", "Claude Opus 5.5", "Sees only the paper", REV(ph)],
+const BRIEFS = [...AUD.map(a => [a.n + " reader", "Claude Haiku 5.5, free", "Blind: sees only the paper", RDR(a, ph)]),
+  ["Editor", "Claude Opus 5.5, with your key", "Sees only the paper", EDT(ph)], ["Reviewer", "Claude Opus 5.5, with your key", "Sees only the paper", REV(ph)],
   ["Course planner", "Claude Haiku 5.5", "Sees one reader's gaps, the editor's jargon list and the paper's opening", "Chooses 3 to 5 prerequisite topics the reader must learn first, ordered so each builds on the last. Background only, never the paper's own contribution."],
   ["Lecturers", "Claude Opus 5.5, one per topic", "Sees the topic, why the paper needs it, and the reader's stage", "Writes a 300 to 450 word mini-lecture from what the reader already knows, with a worked example, the notation the paper is likely to use, where it shows up in the paper, and one classic source to go further."]];
 $("agentCards").innerHTML = BRIEFS.map(b => `<div class="card"><h3>${esc(b[0])}</h3><p class="note">${esc(b[1])} · ${esc(b[2])}</p>${b[3].length > 400 ? `<details><summary>Full brief</summary><pre class="brief">${esc(b[3])}</pre></details>` : `<p>${esc(b[3])}</p>`}</div>`).join("");
