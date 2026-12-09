@@ -149,7 +149,7 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
     <label for="key">Your Anthropic API key <span class="note">(optional; stays in this browser and is sent only to Anthropic)</span></label>
     <input type="password" id="key" autocomplete="off" placeholder="sk-ant-…">
     <label class="chk"><input type="checkbox" id="keyRemember" checked> Remember the key on this computer</label>
-    <p class="note" style="margin:4px 0 0">No key yet? Create one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--pen)">platform.claude.com</a>. <b>The three blind readers are free</b>, no key needed. Add your own key to also get the editor's and reviewer's reports and the background lectures: about 30¢ of API usage per paper, plus 15–20¢ for each set of lectures you open.</p>
+    <p class="note" style="margin:4px 0 0">No key yet? Create one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener" style="color:var(--pen)">platform.claude.com</a>. <span id="freeNote"><b>The three blind readers are free</b>, no key needed.</span> Add your own key to also get the editor's and reviewer's reports and the background lectures: about 30¢ of API usage per paper, plus 15–20¢ for each set of lectures you open.</p>
     <div class="row"><button id="go">Analyse</button><button class="ghost" id="browse">Browse file…</button><span class="note" id="msg"></span></div>
     <hr>
     <label class="chk"><input type="checkbox" id="pub" checked> Count my paper in the public statistics (uncheck to opt out)</label>
@@ -281,7 +281,7 @@ const num = v => { const n = Math.round(Number(v)); return isFinite(n) ? Math.ma
 const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
 let paperText = "", sample = null, db = null, uid = null, current = null;
 
-const STAGES = [...AUD.map((a,i) => [String(i+1), a.n + " reader", "Blind read as a " + a.d]),
+const STAGES = [...AUD.map((a,i) => [String(i+1), a.n + " reader", "Blind read, as a reader at this stage: " + a.d]),
  ["E","Editor","Judges the writing: elegance, human voice, clarity"],["R","Reviewer","Judges the science: soundness, evidence, novelty"]];
 function pipe(state){ $("pipe").innerHTML = STAGES.map((s,i) => `<li class="${state[i]||""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${({run:"reading…",done:"done",err:"failed",lock:"needs your key"})[state[i]]||"waiting"}</span></li>`).join(""); }
 pipe([]);
@@ -507,6 +507,7 @@ function emptyLadder(){ $("avgLadder").innerHTML = AUD.map(a => `<div class="run
 emptyLadder();
 (async () => {
   try { const k = localStorage.getItem("legible:key"); if (k) $("key").value = k; } catch (e) {}
+  if (!WORKER_URL) $("freeNote").innerHTML = "<b>Free readers are coming soon.</b> For now, add your own key to run the panel.";
   const n = WORKER_URL ? Number((await workerStats()).papers) || 0 : await getC("papers"); $("sN").textContent = n.toLocaleString();
 })();
 
