@@ -133,7 +133,7 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
     </div>
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a PDF or text file">
       <b>Drop a PDF here, or click to choose</b>
-      <small>Text is extracted in your browser; scanned PDFs need the Text tab.</small>
+      <small>Text is extracted in your browser; scanned PDFs need the Text tab. You need to be signed in to Claude: the agents run on your own account.</small>
     </div>
     <textarea id="paste" class="hidden" placeholder="Paste the paper's text: abstract, introduction, methods… the more the better."></textarea>
     <input type="file" id="file" accept=".pdf,.txt,.tex,.md,application/pdf,text/plain" class="hidden">
@@ -312,7 +312,7 @@ async function readFile(f){
 
 // ---------- agents ----------
 async function ask(prompt, tier){
-  const s = await claude.use("sample"); if (!s) throw new Error("Asking Claude is not available in this view.");
+  const s = await claude.use("sample"); if (!s) throw new Error("To run the panel, sign in to Claude (a free account works) and open this page again. The agents run on your own Claude account.");
   return s.json(prompt, {modelTier: tier});
 }
 const REV = t => `You are a rigorous senior peer reviewer for a top journal in this paper's field. Judge the SCIENCE only, not the writing.
