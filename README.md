@@ -52,3 +52,7 @@ This is a working version, continuously improved. The agents' instructions, scor
 ## Credits
 
 Developed by Prof. Laura Schaposnik as part of the [AIRSHIP Lab](https://airship-lab.github.io/) initiatives. The layout was inspired by [SnapJudge](https://nlplab.cs.duke.edu/snapjudge/) (Duke NLP).
+
+## Desktop preview
+
+The `codex/desktop-chatgpt-sign-in` branch adds a local Electron preview in [`desktop/`](desktop/README.md), with ChatGPT plan authorization, one student reader and a local report library. See its README for setup, testing and distribution limitations.
