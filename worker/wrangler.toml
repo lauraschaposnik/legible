@@ -6,7 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 ALLOWED_ORIGIN = "https://lauraschaposnik.com,https://lauraschaposnik.github.io"
 # Everything runs on the owner's key. Caps are in US cents of API usage per day.
-# A full report is about 33 cents; one set of lectures about 20 cents.
+# Cap units are conservative estimates: a full report (each reader runs 3 times) counts 39 cents, one set of lectures about 26.
 DAILY_BUDGET_CENTS = "1000"   # everyone together: at most about $10 a day (about 30 full reports)
 PER_IP_DAILY_CENTS = "200"    # one visitor: about 6 reports a day, or 3 with a set of lectures each
 

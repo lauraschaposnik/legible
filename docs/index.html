@@ -172,6 +172,7 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   <p class="note">Click an audience to open, in a new tab, the background lectures that reader needs before tackling the paper as written.</p>
   <div class="ladder" id="ladder"></div>
   <h3 style="margin-top:32px">What each reader took away</h3>
+  <p class="note hidden" id="rOrder">A less experienced reader scored above a more experienced one on this paper. Each reader reads separately and readings vary; treat close scores as a tie, or run the paper again.</p>
   <div class="readers" id="rReaders"></div>
   <h3 style="margin-top:40px">Editor and reviewer</h3>
   <p class="note">How well the paper is written, and whether the science holds up.</p>
@@ -357,6 +358,13 @@ PAPER:\n${t}`;
 
 const stageCall = (i, long) => i < AUD.length ? agent("reader", { audience: AUD[i].k, text: long }) : agent(i === AUD.length ? "editor" : "reviewer", { text: long });
 var lastLong = "", lastId = "", pipeState = [];
+// Each reader reads three times, separately; the report keeps the run with the median score and the spread.
+async function readerMedian(i, long){
+  const rs = (await Promise.allSettled([0, 1, 2].map(() => stageCall(i, long)))).filter(x => x.status === "fulfilled" && x.value && x.value.score != null).map(x => x.value);
+  if (!rs.length) throw new Error("No reading came back. Try again.");
+  rs.sort((x, y) => num(x.score) - num(y.score));
+  return { ...rs[Math.floor((rs.length - 1) / 2)], runs: rs.map(x => num(x.score)) };
+}
 function canRetry(c){ return !!(lastLong && c && c.id === lastId); }
 async function retryStage(i){
   const c = current;
@@ -365,7 +373,7 @@ async function retryStage(i){
   st[i] = "run"; pipe(st); $("log").classList.remove("hidden"); log(i, "trying again");
   document.querySelectorAll(`[data-retry="${i}"]`).forEach(b => { b.disabled = true; b.textContent = "Running…"; });
   try {
-    const r = await stageCall(i, lastLong);
+    const r = i < AUD.length ? await readerMedian(i, lastLong) : await stageCall(i, lastLong);
     st[i] = "done"; pipe(st); log(i, summary(i, r));
     if (i < AUD.length) c.readers[i] = r; else if (i === AUD.length) c.ed = r; else { c.rev = r; if (c.title === "Untitled paper" && r.title) c.title = r.title; }
     store.set("legible:latest", c); libSave(c); render(c);
@@ -399,7 +407,7 @@ async function run(){
   const job = (i, f) => { st[i] = "run"; pipe(st); log(i, "started reading");
     return f().then(r => { st[i] = "done"; pipe(st); log(i, summary(i, r)); return r; }, e => { st[i] = "err"; pipe(st); lastErr = e.message; log(i, "failed: " + (e.message || e.code || "no answer")); console.warn(e); return null; }); };
   try {
-    const res = await Promise.all([...AUD.map((a,i) => job(i, () => agent("reader", { audience: a.k, text: long }))),
+    const res = await Promise.all([...AUD.map((a,i) => job(i, () => readerMedian(i, long))),
       job(3, () => agent("editor", { text: long })), job(4, () => agent("reviewer", { text: long }))]);
     if (res.slice(0, 3).every(r => !r)) throw new Error(lastErr || "No reader answered. Try again in a minute.");
     const [r0, r1, r2, ed, rev] = res, rd = [r0, r1, r2];
@@ -434,7 +442,9 @@ function render(c){
    <b>Fixes worth making</b><ul class="tight">${(e.issues||[]).map(x => `<li><b>${esc(x.where)}:</b> ${esc(x.problem)} <i>${esc(x.fix)}</i></li>`).join("")}</ul>
    ${(e.jargon||[]).length ? `<p style="margin-bottom:0"><b>Heavy or undefined terms</b></p>${e.jargon.map(j => `<span class="tag">${esc(j)}</span>`).join("")}` : ""}`;
   if (e.readability == null) $("rEd").innerHTML = lockedCard("Editor", AUD.length);
-  $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>
+  const sc = c.readers.map(x => x.score == null ? null : num(x.score)), inv = sc.every(v => v != null) && (sc[0] > sc[1] + 5 || sc[1] > sc[2] + 5);
+  $("rOrder").classList.toggle("hidden", !inv);
+  $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>${(x.runs || []).length > 1 ? `<p class="note" style="margin-top:-6px">Median of ${x.runs.length} separate readings (${x.runs.join(", ")})</p>` : ""}
    <p><b>Takeaway:</b> ${x.takeaway ? esc(x.takeaway) : `This reader did not answer. ${canRetry(c) ? `<button class="ghost retry" data-retry="${i}">Run again</button>` : ""}`}</p>
    <p><b>Lost at:</b> ${x.lost_section ? `Section ${esc(x.lost_section)}${x.sections ? " of " + esc(x.sections) : ""}${x.lost_name ? " (" + esc(x.lost_name) + ")" : ""}. ` : (x.lost_at ? "" : "Never lost the thread.")}${esc(x.lost_at || "")}</p>
    ${(x.missing||[]).length ? `<p style="margin-bottom:4px"><b>Background they were missing</b></p>${x.missing.map(m => `<span class="tag">${esc(m)}</span>`).join("")}` : ""}

@@ -7,7 +7,7 @@
 <link rel="artifact-thumbnail" href="thumb.png">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <meta property="og:description" content="Upload a paper; blind reader agents (student, early faculty, field expert), an editor and a reviewer tell you who can actually follow it.">
-<meta name="claude:search" content="A paper readability evaluator. Upload a research paper as PDF or text and a pipeline of Claude agents reviews it (an AIRSHIP Lab initiative): a peer reviewer judges the science, an editor judges the writing, and three blind readers (student, early faculty, field expert) score how understandable it is. Clicking an audience opens a primer where lecturer agents teach the background that reader needs. Shared counters show how many papers have been analysed. Each saved paper can be downloaded as a PDF report.">
+<meta name="claude:search" content="A paper readability evaluator. Upload a research paper as PDF or text and a pipeline of Claude agents reviews it (an AIRSHIP Lab initiative): a peer reviewer judges the science, an editor judges the writing, and three blind readers (student, early faculty, field expert) score how understandable it is. Clicking an audience opens a primer where lecturer agents teach the background that reader needs. A shared counter shows how many times Analyse has been pressed; nothing about the papers is shared. Each saved paper can be downloaded as a PDF report.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -121,8 +121,8 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   <div class="top"><div class="brand"><h1>Legible</h1><p class="sub">Who can actually read your paper?</p></div>
   <a class="lab" href="https://airship-lab.github.io/" target="_blank" rel="noopener" title="AIRSHIP Lab"><img src="airship-logo-white.png" alt="AIRSHIP Lab logo: an airship formed from interconnected nodes"><span>An AIRSHIP Lab initiative</span></a></div>
   <nav class="nav">
-    <a href="#analyse" data-nav="analyse">Analyse</a><a href="#how-it-works" data-nav="how-it-works">How it works</a><a href="#agents" data-nav="agents">The agents</a><a href="#scoring" data-nav="scoring">Scoring</a><a href="#library" data-nav="library">My library</a><a href="#ledger" data-nav="ledger">Ledger</a>
-    <span class="pill"><b id="sN">–</b> papers analysed so far <i class="dot"></i></span>
+    <a href="#analyse" data-nav="analyse">Analyse</a><a href="#how-it-works" data-nav="how-it-works">How it works</a><a href="#agents" data-nav="agents">The agents</a><a href="#scoring" data-nav="scoring">Scoring</a><a href="#library" data-nav="library">My library</a><a href="#ledger" data-nav="ledger">Privacy</a>
+    <span class="pill" title="A plain count of presses. Papers are not kept on any shared store."><b id="sN">–</b> times Analyse was pressed <i class="dot"></i></span>
   </nav>
 </div></header>
 
@@ -143,8 +143,7 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
     <input type="text" id="title">
     <div class="row"><button id="go">Analyse</button><button class="ghost" id="browse">Browse file…</button><span class="note" id="msg"></span></div>
     <hr>
-    <label class="chk"><input type="checkbox" id="pub" checked> Show my paper's title in the shared ledger (uncheck to keep it private)</label>
-    <p class="note" style="margin:4px 0 0">Only the title, field, date and scores go into the ledger. The paper's text stays in your browser and is sent only to Claude to run the panel.</p>
+    <p class="note" style="margin:4px 0 0"><b>Private by design.</b> The paper's text goes from your browser to Claude, on your own Claude account, to run the panel. Nothing about it is shared: the only public number is how many times Analyse has been pressed. Your reports, with the opening of each paper that the lectures need, are kept in your own private library, which only you can see.</p>
   </div>
   <h3 style="margin-top:28px">The panel</h3>
   <ol class="pipe" id="pipe"></ol>
@@ -161,6 +160,7 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   <p class="note">Click an audience to open, in a new tab, the background lectures that reader needs before tackling the paper as written.</p>
   <div class="ladder" id="ladder"></div>
   <h3 style="margin-top:32px">What each reader took away</h3>
+  <p class="note hidden" id="rOrder">A less experienced reader scored above a more experienced one on this paper. Each reader reads separately and readings vary; treat close scores as a tie, or run the paper again.</p>
   <div class="readers" id="rReaders"></div>
   <h3 style="margin-top:40px">Editor and reviewer</h3>
   <p class="note">How well the paper is written, and whether the science holds up.</p>
@@ -171,18 +171,16 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
   <p class="sample hidden" id="sampleNote">This is a sample report for a made-up paper, so you can see the layout before running your own.</p>
 </div></section>
 
-<section class="band" data-v="ledger" style="background:var(--card);border-top:1px solid var(--line)"><div class="wrap">
-  <div class="stats" id="stats">
-    <div class="stat"><b id="sP">–</b><span>people who used it</span></div>
-    <div class="stat"><b id="sU">–</b><span>average student score</span></div>
-    <div class="stat"><b id="sE">–</b><span>average expert score</span></div>
-    <div class="stat"><b id="sG">–</b><span>average expert–student gap</span></div>
-  </div>
-  <p class="note" id="statnote">Shared counters load once you are signed in.</p>
-</div><div class="wrap grid" style="margin-top:20px">
-  <div><h2>Shared ledger</h2><ul class="feed" id="feed"><li><span class="note">No papers yet.</span></li></ul></div>
-  <div><h2>Average score by audience</h2><div class="ladder" id="avgLadder"></div>
-  <p class="note" id="fields"></p></div>
+<section class="band" data-v="ledger" style="background:var(--card);border-top:1px solid var(--line)"><div class="wrap" style="max-width:820px">
+  <h2>The counter</h2>
+  <div class="stats" id="stats"><div class="stat"><b id="sC">–</b><span>times Analyse has been pressed, by everyone</span></div></div>
+  <p class="note" id="statnote">The shared counter loads once you are signed in.</p>
+  <h2 style="margin-top:28px">What is kept, and what is not</h2>
+  <ul class="tight">
+    <li><b>Nothing about your paper is shared.</b> The counter is a single number per person: each press of Analyse adds one, with no title, text or score.</li>
+    <li><b>The agents run on your own Claude account.</b> Whether conversations may be used to improve Claude's models follows your own Claude privacy settings.</li>
+    <li><b>Your library is private.</b> Each report, any lectures, and the opening of the paper (which the lectures need) are kept in your own private store for this page, and in your browser. Only you can see them, and you can delete any of them from My library.</li>
+  </ul>
 </div></section>
 <section class="band" data-v="library"><div class="wrap">
   <h2>My library</h2>
@@ -217,7 +215,7 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
     <div><h3>Structured reports</h3><p>Each agent answers in a fixed form: a score, its reasons, and for readers the takeaway in their own words, the section where they lost the thread, and the background they were missing. The form is on the agents tab.</p></div>
     <div><h3>Assembling the report</h3><p>The page puts the readers first, because who can follow the paper is the main result. The editor's and reviewer's cards come last as supporting evidence.</p></div>
     <div><h3>Lectures on demand</h3><p>Clicking an audience opens a new tab. A planner turns that reader's gaps into three to five prerequisite topics, and a lecturer for each topic writes a 300 to 450 word lesson pitched at that reader. Lessons teach the background, never the paper's own result, and are saved in your browser.</p></div>
-    <div><h3>The ledger</h3><p>After a run, the title (if you allow it), field, date and the scores go into the shared ledger that feeds the counters. The paper's text is never stored there.</p></div>
+    <div><h3>Privacy and the counter</h3><p>The only shared number is how many times Analyse has been pressed. Nothing about your paper is shared; your reports stay in your own private library.</p></div>
   </div>
   <div class="wip"><img src="airship-logo-white.png" alt="">
     <p><b>A working version, continuously improved.</b> Legible is an evolving tool: the agents' briefs, scoring and lectures are refined as it is tested on real papers, so results may change between versions. Developed by Prof. Laura Schaposnik as part of the <a href="https://airship-lab.github.io/" target="_blank" rel="noopener" style="color:var(--pen)">AIRSHIP Lab</a> initiatives.</p></div>
@@ -331,6 +329,13 @@ PAPER:\n${t}`;
 
 const stageCall = (i, long) => i < AUD.length ? ask(RDR(AUD[i], long), "quick") : ask(i === AUD.length ? EDT(long) : REV(long), "default");
 var lastLong = "", lastId = "", pipeState = [];
+// Each reader reads three times, separately; the report keeps the run with the median score and the spread.
+async function readerMedian(i, long){
+  const rs = (await Promise.allSettled([0, 1, 2].map(() => stageCall(i, long)))).filter(x => x.status === "fulfilled" && x.value && x.value.score != null).map(x => x.value);
+  if (!rs.length) throw new Error("No reading came back. Try again.");
+  rs.sort((x, y) => num(x.score) - num(y.score));
+  return { ...rs[Math.floor((rs.length - 1) / 2)], runs: rs.map(x => num(x.score)) };
+}
 function canRetry(c){ return !!(lastLong && c && c.id === lastId); }
 async function retryStage(i){
   const c = current;
@@ -339,7 +344,7 @@ async function retryStage(i){
   st[i] = "run"; pipe(st); $("log").classList.remove("hidden"); log(i, "trying again");
   document.querySelectorAll(`[data-retry="${i}"]`).forEach(b => { b.disabled = true; b.textContent = "Running…"; });
   try {
-    const r = await stageCall(i, lastLong);
+    const r = i < AUD.length ? await readerMedian(i, lastLong) : await stageCall(i, lastLong);
     st[i] = "done"; pipe(st); log(i, summary(i, r));
     if (i < AUD.length) c.readers[i] = r; else if (i === AUD.length) c.ed = r; else { c.rev = r; if (c.title === "Untitled paper" && r.title) c.title = r.title; }
     store.set("legible:latest", c); libSave(c); render(c);
@@ -365,18 +370,18 @@ async function run(){
   const text = (paperText || $("paste").value).trim();
   if (text.length < 500) { $("msg").innerHTML = '<span class="err">Add a paper first: at least a full abstract and introduction.</span>'; return; }
   $("go").disabled = true; $("msg").textContent = "The panel is reading…"; t0.v = 0;
-  const st = []; pipeState = st; pipe(st);
+  const st = []; pipeState = st; pipe(st); count();
   const long = text.slice(0, 60000); lastLong = long; lastId = "";
   $("log").innerHTML = ""; $("log").classList.remove("hidden");
   const job = (i, f) => { st[i] = "run"; pipe(st); log(i, "started reading");
     return f().then(r => { st[i] = "done"; pipe(st); log(i, summary(i, r)); return r; }, e => { st[i] = "err"; pipe(st); log(i, "failed: " + (e.message || e.code || "no answer")); console.warn(e); return null; }); };
   try {
-    const res = await Promise.all([...AUD.map((a,i) => job(i, () => ask(RDR(a, long), "quick"))),
+    const res = await Promise.all([...AUD.map((a,i) => job(i, () => readerMedian(i, long))),
       job(3, () => ask(EDT(long), "default")), job(4, () => ask(REV(long), "default"))]);
     if (res.every(r => !r)) throw new Error("No agent answered. You may need to allow this page to ask Claude, then try again.");
     const [r0, r1, r2, ed, rev] = res, rd = [r0, r1, r2];
     current = { id: Date.now().toString(36), date: new Date().toLocaleDateString(), title: $("title").value.trim() || rev?.title || "Untitled paper",
-      rev: rev || {}, ed: ed || {}, readers: AUD.map((a,i) => rd[i] || {}), excerpt: text.slice(0, 14000), pub: $("pub").checked };
+      rev: rev || {}, ed: ed || {}, readers: AUD.map((a,i) => rd[i] || {}), excerpt: text.slice(0, 14000) };
     store.set("legible:latest", current); libSave(current); lastId = current.id;
     sample = null; render(current); $("msg").textContent = "Done."; save(current);
     $("report").scrollIntoView({behavior: "smooth"});
@@ -405,53 +410,38 @@ function render(c){
   const lockedCard = (who, i) => `<h3>${who}</h3><div class="locked">The ${who.toLowerCase()} did not answer this time. ${canRetry(c) ? `<button class="ghost retry" data-retry="${i}">Run again</button>` : "Run the paper again to get this report."}</div>`;
   if (r.science_score == null) $("rRev").innerHTML = lockedCard("Reviewer", AUD.length + 1);
   if (e.readability == null) $("rEd").innerHTML = lockedCard("Editor", AUD.length);
-  $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>
+  const sc = c.readers.map(x => x.score == null ? null : num(x.score)), inv = sc.every(v => v != null) && (sc[0] > sc[1] + 5 || sc[1] > sc[2] + 5);
+  $("rOrder").classList.toggle("hidden", !inv);
+  $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>${(x.runs || []).length > 1 ? `<p class="note" style="margin-top:-6px">Median of ${x.runs.length} separate readings (${x.runs.join(", ")})</p>` : ""}
    <p><b>Takeaway:</b> ${x.takeaway ? esc(x.takeaway) : `This reader did not answer. ${canRetry(c) ? `<button class="ghost retry" data-retry="${i}">Run again</button>` : ""}`}</p>
    <p><b>Lost at:</b> ${x.lost_section ? `Section ${esc(x.lost_section)}${x.sections ? " of " + esc(x.sections) : ""}${x.lost_name ? " (" + esc(x.lost_name) + ")" : ""}. ` : (x.lost_at ? "" : "Never lost the thread.")}${esc(x.lost_at || "")}</p>
    ${(x.missing||[]).length ? `<p style="margin-bottom:4px"><b>Background they were missing</b></p>${x.missing.map(m => `<span class="tag">${esc(m)}</span>`).join("")}` : ""}
    ${x.minutes ? `<p class="note">About ${esc(Math.round(x.minutes))} minutes to read properly.</p>` : ""}</div>`).join("");
 }
 
-// ---------- shared ledger ----------
+// ---------- shared counter: presses of Analyse only ----------
 async function save(c){
   if (!db || !uid) return;
-  try {
-    await db.collection("data/users/" + uid).doc("latest").set({ json: JSON.stringify(c) }).catch(() => {});
-    const ref = db.collection("analyses").doc(uid), snap = await ref.get();
-    const old = snap.exists ? snap.data() : { n: 0, items: [] };
-    const item = { t: c.pub ? c.title.slice(0, 160) : "", f: (c.rev.field || "").slice(0, 60), d: Date.now(),
-      s: num(c.rev.science_score), r: num(c.ed.readability), a: c.readers.map(x => num(x.score)) };
-    await ref.set({ n: (old.n || 0) + 1, items: [...(old.items || []), item].slice(-60) });
-  } catch (e) { console.warn("ledger save failed", e); }
+  try { await db.collection("data/users/" + uid).doc("latest").set({ json: JSON.stringify(c) }); } catch (e) {}
+}
+async function count(){
+  if (!db || !uid) return;
+  try { const ref = db.collection("analyses").doc(uid), snap = await ref.get();
+    await ref.set({ n: (snap.exists ? Number(snap.data().n) || 0 : 0) + 1 }); } catch (e) { console.warn("counter failed", e); }
 }
 function ledger(docs){
-  let n = 0, items = [];
-  docs.forEach(d => { const v = d.data(); n += Number(v.n) || 0; (v.items || []).forEach(i => {
-    const a = (i.a || []).length === 4 ? [Math.round((num(i.a[0]) + num(i.a[1])) / 2), i.a[2], i.a[3]] : (i.a || []);
-    items.push({...i, a}); }); });
-  $("sN").textContent = n.toLocaleString(); $("sP").textContent = docs.length.toLocaleString();
-  $("statnote").textContent = "Counters are shared by everyone who opens this page.";
-  if (!items.length) return;
-  const avg = k => Math.round(items.reduce((s,i) => s + num(i.a?.[k]), 0) / items.length);
-  const av = AUD.map((a,k) => avg(k));
-  $("sU").textContent = av[0]; $("sE").textContent = av[2]; $("sG").textContent = av[2] - av[0];
-  $("avgLadder").innerHTML = AUD.map((a,i) => `<div class="rung"><span><b style="font:600 16px 'IBM Plex Sans'">${a.n}</b></span><div class="bar"><i style="width:${av[i]}%"></i></div><b>${av[i]}</b></div>`).join("");
-  items.sort((x,y) => y.d - x.d);
-  $("feed").innerHTML = items.slice(0, 10).map(i => `<li><span>${i.t ? esc(i.t) : '<span class="note">Title kept private</span>'}<br><span class="note">${esc(i.f)} · ${new Date(i.d).toLocaleDateString()}</span></span><span class="sc">Student ${num(i.a?.[0])} · Faculty ${num(i.a?.[1])} · Expert ${num(i.a?.[2])}</span></li>`).join("");
-  const fc = {}; items.forEach(i => { if (i.f) fc[i.f] = (fc[i.f] || 0) + 1; });
-  const top = Object.entries(fc).sort((a,b) => b[1] - a[1]).slice(0, 4);
-  $("fields").textContent = top.length ? "Most analysed fields: " + top.map(x => `${x[0]} (${x[1]})`).join(", ") : "";
+  let n = 0; docs.forEach(d => { n += Number(d.data().n) || 0; });
+  $("sN").textContent = n.toLocaleString(); $("sC").textContent = n.toLocaleString();
+  $("statnote").textContent = "Shared by everyone who uses Legible. It counts presses, not papers.";
 }
-function emptyLadder(){ $("avgLadder").innerHTML = AUD.map(a => `<div class="rung"><span><b style="font:600 16px 'IBM Plex Sans'">${a.n}</b></span><div class="bar"><i style="width:0"></i></div><b>–</b></div>`).join(""); }
-emptyLadder();
 (async () => {
   try {
     db = await claude.use("db"); const user = await claude.use("user");
     if (user) uid = await user.id();
     if (!db) { $("statnote").textContent = "Shared counters are not available in this view."; return; }
-    const t = setTimeout(() => { $("statnote").textContent = "The shared ledger is slow to answer; it will fill in when it does."; }, 10000);
+    const t = setTimeout(() => { $("statnote").textContent = "The shared counter is slow to answer; it will fill in when it does."; }, 10000);
     libLoad();
-    db.collection("analyses").onSnapshot(s => { clearTimeout(t); ledger(s.docs); }, e => { clearTimeout(t); $("statnote").textContent = "Could not load the shared ledger."; });
+    db.collection("analyses").onSnapshot(s => { clearTimeout(t); ledger(s.docs); }, e => { clearTimeout(t); $("statnote").textContent = "Could not load the shared counter."; });
   } catch (e) { $("statnote").textContent = "Shared counters are not available in this view."; }
 })();
 
