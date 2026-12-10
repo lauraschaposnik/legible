@@ -16,6 +16,12 @@
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
 \usepackage[colorlinks=true,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
 \usepackage{authblk}
+\usepackage{microtype}
+\binoppenalty=10000 \relpenalty=10000
+\clubpenalty=10000 \widowpenalty=10000 \displaywidowpenalty=10000
+\predisplaypenalty=10000 \postdisplaypenalty=0
+\setlength{\parfillskip}{0pt plus 0.75\textwidth}
+\setlength{\emergencystretch}{1.5em}
 
 \definecolor{oxblood}{HTML}{7C1A2C}
 \lstset{basicstyle=\footnotesize\ttfamily,breaklines=true,columns=fullflexible,frame=single,
@@ -24,7 +30,7 @@
 \newcommand{\legible}{\textsc{Legible}}
 \newcommand{\todo}[1]{\textcolor{oxblood}{[\textbf{TODO:} #1]}}
 
-\title{\legible: Audience-Stratified Readability Assessment of Research Papers with Blind Reader Agents}
+\title{\legible: Audience-Stratified Readability Assessment\\ of Research Papers with Blind Reader Agents}
 
 \author[1,2,3]{Laura P.~Schaposnik}
 \author[2,4,5]{James Unwin}
@@ -39,7 +45,7 @@
 \maketitle
 
 \begin{abstract}
-Tools that assess scientific writing with large language models (LLMs) mostly ask one of three questions: whether a text was machine-generated, whether its science is sound, or how it scores on a surface readability formula. None of these answers the question an author most often has before submission: \emph{who can actually follow this paper, and where do they get lost?} We present \legible{}, an open-source system that answers it with a pipeline of independent LLM agents. Three \emph{blind reader} agents, instantiated at different career stages (a student, an early-career academic in a neighbouring subfield, and a field expert), read the paper with no access to one another or to any other agent's output. Each returns a comprehension score, its own one-sentence account of the main result, the numbered section at which it first lost the thread, and the background it lacked. In parallel, an \emph{editor} agent judges the quality of the exposition against an explicit standard (economy and inevitability of argument in the sense of Erd\H{o}s's ``proofs from The Book'', and a human, motivating voice), and a \emph{reviewer} agent judges the science. On demand, a \emph{course planner} and a set of \emph{lecturer} agents turn a chosen reader's gaps into short lessons on the prerequisites the paper assumes, without re-explaining the paper itself. We describe the design principles, the agent contracts, two deployments (a Claude artifact that runs on each visitor's own account, and a static website that is free to use, with every agent run on the owner's key behind fixed prompts and daily spending caps), a minimal public counter that stores no paper data, and a per-paper cost model. We also set out an evaluation that calibrates the simulated readers against what real readers say in public about $1{,}000$ arXiv papers, using an online-presence extractor agent and an evaluator agent that also checks the readers' ordering and sensitivity; this paper reports the system and that protocol, not empirical results.
+Whether a research paper can be followed depends on who is reading it. Existing tools score surface readability, judge the science, or ask whether a text was machine-written; none says which readers a paper loses, and where. In this paper we introduce \legible{}, an open-source system in which three blind reader agents, at the level of a student, an early-career academic and a field expert, each report how much of a paper they understood and the section at which they first lost the thread. An editor agent judges the exposition against Erd\H{o}s's standard of proofs ``from The Book'', a reviewer agent judges the science, and lecturer agents teach the background a chosen reader was missing. We describe the design and two deployments, and set out how the readers shall be calibrated against public discussion of around $1{,}000$ arXiv papers.
 \end{abstract}
 
 \section{Introduction}
@@ -50,15 +56,9 @@ At the same time, LLMs have become part of how scientific text is produced and a
 
 \legible{} is built around that missing axis. Its main output is a short ladder of comprehension scores, one per reader stage, together with the section of the paper at which each reader first lost the thread. The gap between the expert and the student score summarises how much of the paper is written for insiders. The editor's and reviewer's assessments are reported, but as supporting evidence rather than as the headline.
 
-\paragraph{Contributions.}
-\begin{enumerate}[leftmargin=*,itemsep=2pt]
-  \item An \textbf{audience-stratified} formulation of readability assessment, in which simulated readers at distinct career stages report comprehension, a localised failure point (``Section $k$ of $n$''), and missing prerequisites (\S\ref{sec:design}).
-  \item A \textbf{blind multi-agent pipeline} that separates comprehension, exposition quality and scientific soundness into independent agents with structured outputs, so that no judgement anchors another (\S\ref{sec:arch}).
-  \item An explicit \textbf{editorial standard} for exposition, operationalising Erd\H{o}s's ``proofs from The Book''~\citep{aigner2018} together with a human, motivating voice (\S\ref{sec:editor}).
-  \item A \textbf{prerequisite-lecture} mechanism that converts a reader's gaps into lessons on the background the paper assumes, rather than a summary of the paper (\S\ref{sec:lectures}).
-  \item Two \textbf{deployments} with different cost-bearing models, a minimal public counter, and a cost model (\S\ref{sec:impl}); and an \textbf{evaluation protocol} that calibrates the simulated readers against public discussion of papers (\S\ref{sec:eval}).
-\end{enumerate}
-The software is open source.\footnote{\url{https://github.com/lauraschaposnik/legible}; live at \url{https://lauraschaposnik.com/legible/}.}
+In this paper we describe \legible{} and the reasoning behind it. In what follows we shall first place it among related work in Section~\ref{sec:related}, and state the six design principles it follows in Section~\ref{sec:design}. Section~\ref{sec:arch} describes the blind multi-agent pipeline, which keeps comprehension, exposition and scientific soundness in separate agents with structured outputs, so that no judgement anchors another. It also describes the editorial standard, which makes Erd\H{o}s's notion of proofs ``from The Book''~\citep{aigner2018} operational together with a human, motivating voice, and the lecture mechanism, which turns a reader's gaps into lessons on the background a paper assumes rather than a summary of the paper. Section~\ref{sec:impl} covers the two deployments, the treatment of privacy and the cost of a report. Section~\ref{sec:eval} sets out how the simulated readers shall be calibrated against what real readers say in public about papers, and Section~\ref{sec:limits} discusses the limits of the approach. The software is open source, at \url{https://github.com/lauraschaposnik/legible}, and runs at \url{https://lauraschaposnik.com/legible/}.
+
+The interface was inspired by SnapJudge~\citep{snapjudge}. The software and a first draft of this manuscript were produced with the assistance of Claude (Anthropic), and the authors take full responsibility for the content. \todo{funding: ``The authors are thankful to \dots''.}
 
 \section{Related work}
 \label{sec:related}
@@ -90,6 +90,7 @@ The software is open source.\footnote{\url{https://github.com/lauraschaposnik/le
 
 \begin{figure}[t]
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[
   font=\small, node distance=6mm and 9mm,
   box/.style={draw=black!60, rounded corners=2pt, align=center, minimum height=9mm, inner sep=4pt, fill=white},
@@ -114,7 +115,7 @@ The software is open source.\footnote{\url{https://github.com/lauraschaposnik/le
   \foreach \n in {r1,r2,r3,ed,rev} \draw[arr] (\n.east) -- (rep.west);
   \draw[arr] (rep) -- node[right,font=\scriptsize,align=left]{click an\\audience} (plan);
   \draw[arr] (plan) -- (lec);
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{The \legible{} pipeline. Five agents run concurrently and independently on the extracted text; the page, not an agent, assembles the report. Lectures are generated only when a user selects an audience.}
 \label{fig:pipeline}
 \end{figure}
@@ -225,7 +226,9 @@ Some papers are discussed at length online, and the discussion often says, expli
 
 \paragraph{Calibration and refinement.} The evaluator's findings are used in two ways. First, each reader's raw score is mapped onto a calibrated scale, for example by isotonic regression against the extracted per-stage comprehension, so that a score of $60$ means the same thing for every stage. Second, where a reader is systematically off (too generous, too easily lost, or out of order with its neighbours), the evaluator proposes changes to its persona brief, which are adopted only if they improve agreement on held-out papers. This is calibration and prompt refinement, not training of model weights. To avoid fitting the noise of a few heavily discussed papers, papers are split into training, validation and test sets, and only test-set results are reported.
 
-\paragraph{Threats to validity.} Discussed papers are not typical papers: they are more famous, more often hard, and more often in fields with active online communities. The language models may have seen the papers, or the discussion itself, during training, which would let a reader ``remember'' rather than read; we will flag papers that a model can identify from their abstract alone, and report results with and without them, and with papers posted after the models' training cutoff. Online comments over-represent confusion, since people rarely post to say they understood. Finally, the stages of online commenters can only be inferred, so per-stage agreement is reported with the extractor's uncertainty.
+\paragraph{Threats to validity.} Discussed papers are not typical papers: they are more famous, more often hard, and more often in fields with active online communities. The language models may have seen the papers, or the discussion itself, during training, which would let a reader ``remember'' rather than read; we shall flag papers that a model can identify from their abstract alone, and report results with and without them, and with papers posted after the models' training cutoff. Online comments over-represent confusion, since people rarely post to say they understood. Finally, the stages of online commenters can only be inferred, so per-stage agreement is reported with the extractor's uncertainty.
+
+\paragraph{Pilot and human anchor.} Before committing to the full corpus, we shall run a pilot of about $50$ papers, beginning with the ordering and sensitivity checks, which need no outside data and show quickly whether the readers are stable enough to be worth calibrating. In parallel, a small anchor set of $20$ to $30$ papers shall be read by real students, early-career faculty and experts, which gives a direct check on both the readers and the extractor.
 
 \subsection{Further studies}
 
@@ -254,10 +257,7 @@ Some papers are discussed at length online, and the discussion often says, expli
 \paragraph{Privacy and cost.} Paper text is sent to a model provider under the visitor's own Claude account (artifact) or the site owner's key (website), and is not stored by \legible{}; the provider's commercial terms exclude it from model training. The public counter stores a single number. Hosting the agents free exposes the owner to cost; daily caps and a spend limit on the key bound this exposure.
 
 \section{Conclusion}
-\legible{} reframes readability assessment of research papers around the question of \emph{who} can follow a paper and \emph{where} they stop, using blind reader agents at distinct career stages, an editor held to an explicit expository standard, and lecturers that teach the prerequisites a paper assumes. The system is deliberately simple: memoryless calls, structured outputs and no inter-agent communication. Its main open question is empirical: whether simulated readers track real ones. We hope the open-source release makes that question easy to study.
-
-\section*{Acknowledgements}
-The interface was inspired by SnapJudge~\citep{snapjudge}. The software and a first draft of this manuscript were produced with the assistance of Claude (Anthropic); the authors take full responsibility for the content. \todo{funding and other acknowledgements.}
+In this paper we have introduced \legible{}, which reframes the readability of a research paper around \emph{who} can follow it and \emph{where} they stop. It does so with blind reader agents at distinct career stages, an editor held to an explicit expository standard, and lecturers that teach the prerequisites a paper assumes. The system is deliberately simple: memoryless calls, structured outputs and no communication between agents. Its main open question is empirical, namely whether simulated readers track real ones, and Section~\ref{sec:eval} sets out how we shall answer it. It would also be interesting to ask whether the readers can tell apart drafts of the same paper as it is revised, and whether papers written in periods when authors had more time for writing, such as the lockdowns of 2020 and 2021, read differently.
 
 \bibliographystyle{unsrtnat}
 \bibliography{refs}
