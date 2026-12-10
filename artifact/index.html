@@ -260,9 +260,9 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
 {
 const ART_URL = "https://claude.ai/artifact/Km1D6F4HM5kWYPUHdXxLjt";
 const AUD = [
- {k:"student",n:"Student",d:"final-year undergraduate or early PhD student",p:"a student in the same broad discipline as this paper, somewhere between a final-year undergraduate and a first-year PhD student. You have the discipline's core courses and some graduate material, and have read a handful of research papers, none in this exact subfield."},
- {k:"faculty",n:"Early faculty",d:"assistant professor, adjacent subfield",p:"an assistant professor in the same discipline as this paper, working in a neighbouring subfield. You know everything a strong PhD student in the discipline knows, and more: you are fluent in the discipline's general methods and have refereed papers, but you do not follow this specific literature closely."},
- {k:"expert",n:"Field expert",d:"senior researcher in this exact area",p:"a senior researcher who works in exactly this paper's research area and knows its literature, notation and standard results well."}];
+ {k:"student",n:"Student",d:"final-year undergraduate or early PhD student",p:"a student in the same broad discipline as this paper, somewhere between a final-year undergraduate and a first-year PhD student. You have the discipline's core courses and some graduate material, and have read a handful of research papers, none in this exact subfield. You do not know this subfield's results, techniques or notation unless the paper explains them."},
+ {k:"faculty",n:"Early faculty",d:"assistant professor, adjacent subfield",p:"an assistant professor in the same discipline as this paper, working in a neighbouring subfield. You know everything a strong PhD student in the discipline knows, and more: the whole graduate curriculum, fluency in the discipline's general methods, and experience refereeing papers. You know this paper's subfield only from talks and survey articles, and do not follow its literature closely."},
+ {k:"expert",n:"Field expert",d:"senior researcher in this exact area",p:"a senior researcher who works in exactly this paper's research area. You know everything an assistant professor in the discipline knows, and in addition this subfield's literature, techniques, notation and standard results."}];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num = v => { const n = Math.round(Number(v)); return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; };
@@ -324,7 +324,7 @@ Return only JSON: {"readability": 0-100 (overall quality of the writing), "elega
 PAPER:\n${t}`;
 const RDR = (a,t) => `You are ${a.p} You are reading this paper cold, with no help, and must be honest about what you did not follow. Do not pretend to understand more than someone at your stage would.
 First note how the paper is divided into top-level sections, using its own numbering and headings (if unnumbered, count them in order).
-Return only JSON: {"score": 0-100 (how much of the paper you genuinely understood), "takeaway": string (the main result in one sentence, in your own words, as you understood it), "followed": string (what you could follow), "sections": integer (total number of top-level sections), "lost_section": integer or null (number of the section where you first lost the thread; null if you never did), "lost_name": string (that section's heading), "lost_at": string (what in that section lost you, and why; empty if nowhere), "missing": [up to 8 concepts, methods or notations you lacked the background for], "minutes": number (time you'd need to read it properly)}
+Return only JSON: {"score": 0-100 (how much of the paper you genuinely understood, on this scale, which is the same for every reader: 90-100 you could explain the main result and how it is obtained; 70-89 you followed the main line but not every step; 40-69 you followed the setting and the claims but not the argument; below 40 you lost the thread early), "takeaway": string (the main result in one sentence, in your own words, as you understood it), "followed": string (what you could follow), "sections": integer (total number of top-level sections), "lost_section": integer or null (number of the section where you first lost the thread; null if you never did), "lost_name": string (that section's heading), "lost_at": string (what in that section lost you, and why; empty if nowhere), "missing": [up to 8 concepts, methods or notations you lacked the background for], "minutes": number (time you'd need to read it properly)}
 PAPER:\n${t}`;
 
 const stageCall = (i, long) => i < AUD.length ? ask(RDR(AUD[i], long), "quick") : ask(i === AUD.length ? EDT(long) : REV(long), "default");
@@ -336,6 +336,22 @@ async function readerMedian(i, long){
   rs.sort((x, y) => num(x.score) - num(y.score));
   return { ...rs[Math.floor((rs.length - 1) / 2)], runs: rs.map(x => num(x.score)) };
 }
+// Ordering check: a less expert reader should not beat a more expert one by more than 10 points,
+// or get two or more sections further. If it does, both readers of the pair read once more, still blind;
+// the fresh pair is kept if it is in order, otherwise the report warns that the ladder needs caution.
+const lostAt = r => r.lost_section ? num(r.lost_section) : (Number(r.sections) || 0) + 1;
+const outOfOrder = (lo, hi) => !!(lo && hi && lo.score != null && hi.score != null && (num(lo.score) > num(hi.score) + 10 || lostAt(lo) >= lostAt(hi) + 2));
+const ladderBad = rd => [[0, 1], [1, 2], [0, 2]].some(([a, b]) => outOfOrder(rd[a], rd[b]));
+async function checkOrder(rd, long){
+  for (const [a, b] of [[0, 1], [1, 2]]) {
+    if (!outOfOrder(rd[a], rd[b])) continue;
+    const fresh = await Promise.all([a, b].map(i => stageCall(i, long).catch(() => null)));
+    if (fresh.every(f => f && f.score != null) && !outOfOrder(fresh[0], fresh[1]))
+      [a, b].forEach((i, k) => { rd[i] = { ...fresh[k], runs: (rd[i].runs || []).concat(num(fresh[k].score)), reread: true }; });
+    else [a, b].forEach(i => { rd[i].reread = true; });
+  }
+  return rd;
+}
 function canRetry(c){ return !!(lastLong && c && c.id === lastId); }
 async function retryStage(i){
   const c = current;
@@ -346,7 +362,7 @@ async function retryStage(i){
   try {
     const r = i < AUD.length ? await readerMedian(i, lastLong) : await stageCall(i, lastLong);
     st[i] = "done"; pipe(st); log(i, summary(i, r));
-    if (i < AUD.length) c.readers[i] = r; else if (i === AUD.length) c.ed = r; else { c.rev = r; if (c.title === "Untitled paper" && r.title) c.title = r.title; }
+    if (i < AUD.length) { c.readers[i] = r; await checkOrder(c.readers, lastLong); } else if (i === AUD.length) c.ed = r; else { c.rev = r; if (c.title === "Untitled paper" && r.title) c.title = r.title; }
     store.set("legible:latest", c); libSave(c); render(c);
   } catch (e) { st[i] = "err"; pipe(st); log(i, "failed again: " + (e.message || e.code || "no answer")); render(c); }
 }
@@ -380,6 +396,7 @@ async function run(){
       job(3, () => ask(EDT(long), "default")), job(4, () => ask(REV(long), "default"))]);
     if (res.every(r => !r)) throw new Error("No agent answered. You may need to allow this page to ask Claude, then try again.");
     const [r0, r1, r2, ed, rev] = res, rd = [r0, r1, r2];
+    if (rd.every(r => r)) { $("msg").textContent = "Checking that the readers come out in order…"; await checkOrder(rd, long); }
     current = { id: Date.now().toString(36), date: new Date().toLocaleDateString(), title: $("title").value.trim() || rev?.title || "Untitled paper",
       rev: rev || {}, ed: ed || {}, readers: AUD.map((a,i) => rd[i] || {}), excerpt: text.slice(0, 14000) };
     store.set("legible:latest", current); libSave(current); lastId = current.id;
@@ -410,9 +427,10 @@ function render(c){
   const lockedCard = (who, i) => `<h3>${who}</h3><div class="locked">The ${who.toLowerCase()} did not answer this time. ${canRetry(c) ? `<button class="ghost retry" data-retry="${i}">Run again</button>` : "Run the paper again to get this report."}</div>`;
   if (r.science_score == null) $("rRev").innerHTML = lockedCard("Reviewer", AUD.length + 1);
   if (e.readability == null) $("rEd").innerHTML = lockedCard("Editor", AUD.length);
-  const sc = c.readers.map(x => x.score == null ? null : num(x.score)), inv = sc.every(v => v != null) && (sc[0] > sc[1] + 5 || sc[1] > sc[2] + 5);
+  const inv = ladderBad(c.readers);
   $("rOrder").classList.toggle("hidden", !inv);
-  $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>${(x.runs || []).length > 1 ? `<p class="note" style="margin-top:-6px">Median of ${x.runs.length} separate readings (${x.runs.join(", ")})</p>` : ""}
+  $("rOrder").textContent = "On this paper a less experienced reader came out ahead of a more experienced one (by more than 10 points, or two or more sections further)" + (c.readers.some(x => x.reread) ? ", even after both read it again blind" : "") + ". Read this ladder with caution.";
+  $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>${(x.runs || []).length > 1 ? `<p class="note" style="margin-top:-6px">${x.runs.length > 3 ? `Re-read blind to check the order; readings ${x.runs.join(", ")}, latest kept` : `Median of ${x.runs.length} separate readings (${x.runs.join(", ")})`}</p>` : ""}
    <p><b>Takeaway:</b> ${x.takeaway ? esc(x.takeaway) : `This reader did not answer. ${canRetry(c) ? `<button class="ghost retry" data-retry="${i}">Run again</button>` : ""}`}</p>
    <p><b>Lost at:</b> ${x.lost_section ? `Section ${esc(x.lost_section)}${x.sections ? " of " + esc(x.sections) : ""}${x.lost_name ? " (" + esc(x.lost_name) + ")" : ""}. ` : (x.lost_at ? "" : "Never lost the thread.")}${esc(x.lost_at || "")}</p>
    ${(x.missing||[]).length ? `<p style="margin-bottom:4px"><b>Background they were missing</b></p>${x.missing.map(m => `<span class="tag">${esc(m)}</span>`).join("")}` : ""}
