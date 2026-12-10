@@ -14,11 +14,27 @@ function controls() {
   $("run").disabled = busy || !sharing || !$("model").value;
   $("connect").disabled = busy;
   $("disconnect").disabled = busy;
+  $("profiles").disabled = busy;
+  $("addAccount").disabled = busy;
   $("file").disabled = busy;
 }
 async function refresh() {
   const s = await api.session();
   sharing = s.sharing;
+  $("profiles").replaceChildren();
+  for (const p of await api.profiles()) {
+    const o = document.createElement("option");
+    o.value = p.id;
+    o.textContent = `${p.identity?.email || p.label} (${p.label})`;
+    o.selected = p.id === s.profileId;
+    $("profiles").append(o);
+  }
+  $("connect").textContent =
+    s.status === "connected" && !s.sharing
+      ? "Enable ChatGPT plan usage"
+      : s.status === "connected"
+        ? "Reconnect ChatGPT"
+        : "Continue with ChatGPT";
   $("account").textContent =
     (s.identity?.email || s.profileLabel || "Not connected") +
     " · " +
@@ -79,20 +95,40 @@ async function library() {
     $("library").append(c);
   }
 }
-$("connect").onclick = async () => {
+async function connect(newProfile = false) {
   busy = true;
   controls();
   $("cancelLogin").hidden = false;
   status("Complete sign-in and plan permission in your browser.");
   try {
-    await api.signIn();
+    await api.signIn({
+      newProfile,
+      reconsent:
+        !newProfile && (await api.session()).status === "connected" && !sharing,
+    });
     await refresh();
     status("Connection updated.");
   } catch (e) {
+    await refresh().catch(() => {});
     status(e.message);
   } finally {
     busy = false;
     $("cancelLogin").hidden = true;
+    controls();
+  }
+}
+$("connect").onclick = () => connect();
+$("addAccount").onclick = () => connect(true);
+$("profiles").onchange = async () => {
+  busy = true;
+  controls();
+  try {
+    await api.selectProfile($("profiles").value);
+    await refresh();
+  } catch (e) {
+    status(e.message);
+  } finally {
+    busy = false;
     controls();
   }
 };

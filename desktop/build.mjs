@@ -1,5 +1,6 @@
 import { build } from "esbuild";
-import { mkdir, readFile, writeFile, copyFile, cp } from "node:fs/promises";
+import { mkdir, readFile, writeFile, copyFile, cp, rm } from "node:fs/promises";
+await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 await build({
   entryPoints: ["src/main.mjs"],
@@ -7,7 +8,7 @@ await build({
   bundle: true,
   platform: "node",
   format: "cjs",
-  external: ["electron", "openai", "jose", "proper-lockfile"],
+  external: ["electron", "jose"],
 });
 await build({
   entryPoints: ["src/preload.cjs"],
@@ -39,7 +40,32 @@ await cp("node_modules/pdfjs-dist/standard_fonts", "dist/standard_fonts", {
   recursive: true,
 });
 await cp("node_modules/pdfjs-dist/wasm", "dist/wasm", { recursive: true });
-await cp("vendor/siwc", "dist/siwc-notices", {
-  recursive: true,
-  filter: (p) => !p.includes("/src"),
-});
+// Preserve notices for the production dependencies actually installed on this host.
+const { execFileSync } = await import("node:child_process");
+const { readdir } = await import("node:fs/promises");
+const paths = execFileSync(
+  "npm",
+  ["ls", "--omit=dev", "--all", "--parseable"],
+  { encoding: "utf8" },
+)
+  .trim()
+  .split("\n")
+  .slice(1);
+const manifest = [];
+for (const directory of paths) {
+  const pkg = JSON.parse(await readFile(directory + "/package.json", "utf8"));
+  const dest = "dist/third-party/" + pkg.name.replaceAll("/", "_");
+  await mkdir(dest, { recursive: true });
+  for (const file of await readdir(directory))
+    if (/^(licen[cs]e|notice|copying)(\.|$)/i.test(file))
+      await cp(directory + "/" + file, dest + "/" + file, { recursive: true });
+  manifest.push({
+    name: pkg.name,
+    version: pkg.version,
+    license: pkg.license ?? "See package notices",
+  });
+}
+await writeFile(
+  "dist/third-party/dependencies.json",
+  JSON.stringify(manifest, null, 2),
+);

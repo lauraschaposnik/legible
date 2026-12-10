@@ -1,7 +1,15 @@
 import { _electron as electron } from "playwright";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-const app = await electron.launch({ args: ["."], cwd: process.cwd() });
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+const temp = await mkdtemp(join(tmpdir(), "legible-ui-"));
+const launcher = join(temp, "start.cjs");
+await writeFile(
+  launcher,
+  `require('electron').app.setPath('userData',${JSON.stringify(temp)});require(${JSON.stringify(join(process.cwd(), "dist/main.cjs"))});`,
+);
+const app = await electron.launch({ args: [launcher], cwd: process.cwd() });
 try {
   const page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
@@ -10,13 +18,11 @@ try {
     .waitFor();
   assert.equal(await page.locator("#run").isDisabled(), true);
   assert.equal(await page.evaluate(() => typeof window.require), "undefined");
-  await page
-    .locator("#file")
-    .setInputFiles({
-      name: "sample.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("A research paper. ".repeat(100)),
-    });
+  await page.locator("#file").setInputFiles({
+    name: "sample.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("A research paper. ".repeat(100)),
+  });
   await page.getByText("Paper loaded.", { exact: true }).waitFor();
   assert.ok((await page.locator("#paper").inputValue()).length > 500);
   const stream =
@@ -47,13 +53,11 @@ try {
       .map((n) => String(n).padStart(10, "0") + " 00000 n \n")
       .join("") +
     `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  await page
-    .locator("#file")
-    .setInputFiles({
-      name: "sample.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from(pdf),
-    });
+  await page.locator("#file").setInputFiles({
+    name: "sample.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(pdf),
+  });
   await page.waitForFunction(
     () => document.getElementById("status").textContent !== "Reading file…",
   );
@@ -71,4 +75,5 @@ try {
   console.log("Desktop smoke passed: signed-out UI, sandbox, text upload.");
 } finally {
   await app.close();
+  await rm(temp, { recursive: true, force: true });
 }

@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, safeStorage } from "electron";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
-import { createChatGPT, CHATGPT_USAGE_URL } from "../vendor/siwc/src/index.ts";
+import { createConnection, CHATGPT_USAGE_URL } from "./auth/client.mjs";
 import { prepareRequest, parseReport, instructions } from "./reader.mjs";
 import { createLibrary } from "./library.mjs";
 app.setName("Legible");
@@ -12,12 +12,8 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     const root = app.getPath("userData");
     const library = createLibrary(root);
-    const chatgpt = createChatGPT({
-      appName: "Legible",
-      appId: "legible-desktop",
-      redirectPort: 0,
-      sendHostId: true,
-      storageDir: join(root, "chatgpt"),
+    const chatgpt = createConnection({
+      storageDir: join(root, "sign-in-v1"),
       credentialEncryption: {
         id: "electron-safe-storage-v1",
         isAvailable: () =>
@@ -60,7 +56,14 @@ if (!app.requestSingleInstanceLock()) {
       });
     }
     handle("session", () => chatgpt.getSession());
-    handle("signIn", () => chatgpt.signIn({ reconsent: true }));
+    handle("signIn", (_options) =>
+      chatgpt.signIn({
+        newProfile: _options?.newProfile === true,
+        reconsent: _options?.reconsent === true,
+      }),
+    );
+    handle("profiles", () => chatgpt.listProfiles());
+    handle("selectProfile", (id) => chatgpt.selectProfile(id));
     handle("cancelSignIn", () => chatgpt.cancelSignIn());
     handle("disconnect", () => chatgpt.disconnect());
     handle("models", () => chatgpt.listModels());
