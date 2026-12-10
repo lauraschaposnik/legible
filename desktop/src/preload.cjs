@@ -11,6 +11,7 @@ const methods = [
   "library",
   "remove",
   "copy",
+  "exportPdf",
   "analyse",
   "lecture",
   "lab",

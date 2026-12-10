@@ -32,3 +32,136 @@
 [hidden] {
   display: none !important;
 }
+.page-actions {
+  margin: 0 0 22px;
+}
+#report {
+  padding-top: 24px;
+}
+#reportPanel .pipe {
+  margin-top: 12px;
+}
+@media print {
+  :root {
+    color-scheme: light !important;
+    --bg: #fff;
+    --ink: #221418;
+    --mute: #6b5a5e;
+    --line: #e6dfe0;
+    --card: #faf6f6;
+    --pen: #a3192f;
+  }
+  body {
+    font-size: 10.5pt;
+    line-height: 1.45;
+    background: white;
+    overflow: visible;
+  }
+  header,
+  .account-strip,
+  .page-actions,
+  button,
+  #prepareLectures,
+  #back,
+  #pMsg,
+  #pGo,
+  #pCancel {
+    display: none !important;
+  }
+  [data-export="report"] #main {
+    display: block !important;
+  }
+  [data-export="report"] [data-v]:not(#report),
+  [data-export="report"] #primer {
+    display: none !important;
+  }
+  [data-export="report"] #report {
+    display: block !important;
+  }
+  [data-export="lectures"] #main {
+    display: none !important;
+  }
+  [data-export="lectures"] #primer {
+    display: block !important;
+  }
+  .band,
+  #report {
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .wrap {
+    max-width: none !important;
+  }
+  h1,
+  h2 {
+    font-size: 22pt;
+  }
+  h3 {
+    font-size: 15pt;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  p,
+  li {
+    orphans: 3;
+    widows: 3;
+  }
+  .big,
+  .ladder,
+  #reportPanel,
+  .rung {
+    break-inside: avoid;
+  }
+  .big b {
+    font-size: 23pt;
+  }
+  .bar {
+    height: 20px;
+  }
+  .bar i {
+    transition: none !important;
+  }
+  .grid,
+  .readers {
+    display: block;
+  }
+  #reportPanel + h3,
+  #rReaders + h3 {
+    break-before: page;
+    margin-top: 0 !important;
+  }
+  #rBig + h3 + p {
+    display: none;
+  }
+  .card {
+    margin: 10px 0;
+    padding: 12px;
+    break-inside: avoid;
+  }
+  .pipe {
+    grid-template-columns: 1fr 1fr;
+    font-size: 9pt;
+  }
+  .pipe li {
+    break-inside: avoid;
+  }
+  .lesson {
+    break-before: page;
+    margin: 0;
+    padding: 0 0 0 12px;
+  }
+  .lesson:first-child {
+    break-before: auto;
+  }
+  .lesson p {
+    max-width: none;
+  }
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+}

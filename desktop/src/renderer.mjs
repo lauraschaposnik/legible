@@ -32,8 +32,8 @@ const STAGES = [
   ["E", "Editor", "Judges the writing: elegance, human voice, clarity"],
   ["R", "Reviewer", "Judges the science: soundness, evidence, novelty"],
 ];
-function pipe(state) {
-  $("pipe").innerHTML = STAGES.map(
+function pipe(state, id = "pipe") {
+  $(id).innerHTML = STAGES.map(
     (s, i) =>
       `<li class="${state[i] || ""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${{ run: "reading…", done: "done", err: "failed" }[state[i]] || "waiting"}</span></li>`,
   ).join("");
@@ -198,7 +198,7 @@ async function run() {
     $("msg").textContent = Object.keys(current.errors || {}).length
       ? "Partial report saved. Failed agents are marked in the report."
       : "Done. Saved to your library.";
-    $("report").scrollIntoView({ behavior: "smooth" });
+    navigate("report?paper=" + encodeURIComponent(current.id));
   } catch (e) {
     $("msg").textContent = e.message;
   } finally {
@@ -242,6 +242,15 @@ function primerHref(k) {
   return "#primer-" + k;
 }
 function render(c) {
+  pipe(
+    [
+      ...c.readers.map((r) => (Number.isFinite(r.score) ? "done" : "err")),
+      Number.isFinite(c.ed.readability) ? "done" : "err",
+      Number.isFinite(c.rev.science_score) ? "done" : "err",
+    ],
+    "reportPipe",
+  );
+  $("reportExportStatus").textContent = "";
   $("report").classList.remove("hidden");
   $("sampleNote").classList.toggle("hidden", !c.isSample);
   $("rTitle").textContent = c.title;
@@ -375,7 +384,7 @@ function md(s) {
 let viewVersion = 0,
   primerReportId = "sample";
 function openPrimer(id, audience) {
-  location.hash = "primer-" + audience + "?paper=" + encodeURIComponent(id);
+  navigate("primer-" + audience + "?paper=" + encodeURIComponent(id));
 }
 async function showPrimer(k, id) {
   const version = ++viewVersion;
@@ -392,6 +401,8 @@ async function showPrimer(k, id) {
   $("pMsg").textContent = "";
   $("pSub").textContent = "Loading paper…";
   $("pGo").hidden = true;
+  $("lecturePdf").hidden = true;
+  $("lectureExportStatus").textContent = "";
   await libLoad();
   if (version !== viewVersion) return;
   const c = id ? lib.map(parse).find((c) => c.id === id) : current;
@@ -409,6 +420,7 @@ async function showPrimer(k, id) {
   const cached = c.primers?.[k];
   if (cached) {
     renderLessons(cached);
+    $("lecturePdf").hidden = !cached.some((l) => l.text);
     $("pGo").textContent = cached.some((l) => !l.text)
       ? "Finish the lectures"
       : "Prepare again";
@@ -451,7 +463,8 @@ async function lecture(c, a) {
   }
 }
 const VIEWS = [
-  "analyse",
+  "home",
+  "report",
   "how-it-works",
   "agents",
   "scoring",
@@ -461,7 +474,7 @@ const VIEWS = [
 function showMain(v) {
   viewVersion++;
   primerKey = "";
-  v = VIEWS.includes(v) ? v : "analyse";
+  v = VIEWS.includes(v) ? v : "home";
   $("primer").classList.add("hidden");
   $("main").classList.remove("hidden");
   document
@@ -471,23 +484,69 @@ function showMain(v) {
     .querySelectorAll("[data-nav]")
     .forEach((a) => a.classList.toggle("on", a.dataset.nav === v));
 }
-$("back").onclick = (e) => {
-  e.preventDefault();
-  location.hash = "report?paper=" + encodeURIComponent(primerReportId);
-};
+// Keep navigation within this document and make Back retrace one entry.
+const initialRoute =
+  location.hash.slice(1).replace(/^analyse$/, "home") || "home";
+history.replaceState({ legibleIndex: 0 }, "", "#" + initialRoute);
+function navigate(hash) {
+  if (hash === "analyse") hash = "home";
+  if (location.hash === "#" + hash) return;
+  history.pushState(
+    { legibleIndex: (history.state?.legibleIndex || 0) + 1 },
+    "",
+    "#" + hash,
+  );
+  route();
+}
+function goBack() {
+  if ((history.state?.legibleIndex || 0) > 0) history.back();
+  else {
+    history.replaceState({ legibleIndex: 0 }, "", "#home");
+    route();
+  }
+}
+$("back").onclick = goBack;
+document.querySelector("[data-back]").onclick = goBack;
 async function showSavedReport(id) {
-  const version = ++viewVersion;
+  showMain("report");
+  const version = viewVersion;
+  $("report").classList.add("hidden");
+  scrollTo(0, 0);
   await libLoad();
   if (version !== viewVersion) return;
   current = id === "sample" ? SAMPLE : lib.map(parse).find((c) => c.id === id);
-  showMain("analyse");
-  if (current) {
-    render(current);
-    $("report").scrollIntoView();
-  } else {
-    $("msg").textContent = "This report is no longer in your library.";
+  if (current) render(current);
+  else {
+    showMain("library");
+    $("libNote").textContent = "This report is no longer in your library.";
   }
 }
+async function exportPdf(kind) {
+  const button = $(kind === "report" ? "reportPdf" : "lecturePdf");
+  const message = $(
+    kind === "report" ? "reportExportStatus" : "lectureExportStatus",
+  );
+  button.disabled = true;
+  message.textContent = "Preparing PDF…";
+  // Only the selected report/lecture page is included by the print stylesheet.
+  document.body.dataset.export = kind;
+  try {
+    await document.fonts.ready;
+    const name =
+      kind === "report"
+        ? current?.title
+        : $("pTitle").textContent + " - " + current?.title;
+    const result = await api.exportPdf({ kind, name });
+    message.textContent = result.saved ? "PDF saved." : "Download cancelled.";
+  } catch (e) {
+    message.textContent = e.message;
+  } finally {
+    delete document.body.dataset.export;
+    button.disabled = false;
+  }
+}
+$("reportPdf").onclick = () => exportPdf("report");
+$("lecturePdf").onclick = () => exportPdf("lectures");
 function route() {
   const h = location.hash.slice(1),
     m = h.match(/^primer-(student|faculty|expert)(?:\?paper=(.*))?$/);
@@ -541,7 +600,7 @@ function libRender() {
     );
   if (!lib.length) {
     $("lib").innerHTML =
-      `<div class="card"><h3>No papers yet</h3><p class="note">Run a paper on the Analyse tab and it will appear here with its report.</p><a href="#analyse" style="color:var(--pen);font-weight:600">Analyse a paper</a></div>`;
+      `<div class="card"><h3>No papers yet</h3><p class="note">Run a paper on the Home tab and it will appear here with its report.</p><a href="#home" style="color:var(--pen);font-weight:600">Analyse a paper</a></div>`;
     return;
   }
   if (!items.length) {
@@ -585,10 +644,7 @@ $("lib").addEventListener("click", async (ev) => {
     return;
   }
   if (act === "open") {
-    current = c;
-    render(c);
-    location.hash = "analyse";
-    setTimeout(() => $("report").scrollIntoView({ behavior: "smooth" }), 50);
+    navigate("report?paper=" + encodeURIComponent(c.id));
   }
   if (act === "copy") {
     const t = [
@@ -667,7 +723,7 @@ $("agentCards").innerHTML = BRIEFS.map(
   (b) =>
     `<div class="card"><h3>${esc(b[0])}</h3><p class="note">${esc(b[1])} · ${esc(b[2])}</p>${b[3].length > 400 ? `<details><summary>Full brief</summary><pre class="brief">${esc(b[3])}</pre></details>` : `<p>${esc(b[3])}</p>`}</div>`,
 ).join("");
-window.addEventListener("hashchange", route);
+window.addEventListener("popstate", route);
 document.addEventListener("click", (e) => {
   const l = e.target.closest(".rung a[data-k], [data-lecture]");
   if (l) {
@@ -683,7 +739,16 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// ---------- sample report so the page opens mid-use ----------
+document.addEventListener("click", (e) => {
+  if (e.defaultPrevented) return;
+  const link = e.target.closest('a[href^="#"]');
+  if (link) {
+    e.preventDefault();
+    navigate(link.getAttribute("href").slice(1));
+  }
+});
+
+// ---------- optional sample report ----------
 const SAMPLE = {
   isSample: true,
   id: "sample",
@@ -776,19 +841,7 @@ const SAMPLE = {
     },
   ],
 };
-if (!location.hash.startsWith("#primer-")) render(SAMPLE);
-libLoad()
-  .then(() => {
-    if (
-      !location.hash.startsWith("#primer-") &&
-      !location.hash.startsWith("#report?") &&
-      lib.length
-    ) {
-      current = parse(lib[0]);
-      render(current);
-    }
-  })
-  .catch((e) => {
-    $("libNote").textContent = e.message;
-  });
+libLoad().catch((e) => {
+  $("libNote").textContent = e.message;
+});
 route();

@@ -36,7 +36,7 @@ async function upload(page, text = paper) {
   );
 }
 async function run(page, title, text = paper) {
-  await page.locator('[data-nav="analyse"]').click();
+  await page.locator('[data-nav="home"]').click();
   await upload(page, text);
   await page.locator("#title").fill(title);
   await page.locator("#go").click();
@@ -44,6 +44,21 @@ async function run(page, title, text = paper) {
     /saved/i.test(document.getElementById("msg").textContent),
   );
   assert.equal(await page.locator("#rTitle").textContent(), title);
+}
+async function exportPDF(page, kind, path) {
+  const dest = join(process.cwd(), path);
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+  }, dest);
+  await page.locator(kind === "report" ? "#reportPdf" : "#lecturePdf").click();
+  const status =
+    kind === "report" ? "reportExportStatus" : "lectureExportStatus";
+  await page.waitForFunction(
+    (id) => document.getElementById(id).textContent === "PDF saved.",
+    status,
+  );
+  assert.ok((await readFile(dest)).subarray(0, 5).toString() === "%PDF-");
+  assert.equal(app.windows().length, 1);
 }
 try {
   let page = await launch(join(dist, "main.cjs"), join(temp, "signed-out"));
@@ -76,7 +91,7 @@ try {
     "scoring",
     "library",
     "ledger",
-    "analyse",
+    "home",
   ]) {
     await page.locator(`[data-nav="${tab}"]`).click();
     await page.waitForFunction(
@@ -87,7 +102,10 @@ try {
     await page.evaluate(() => window.legible.library());
   }
   assert.equal(await page.locator("#agentCards .card").count(), 7);
-  await page.locator('[data-nav="analyse"]').click();
+  await page.locator('[data-nav="home"]').click();
+  assert.equal(await page.locator("#report").isVisible(), false);
+  await page.getByRole("link", { name: "View a sample report" }).click();
+  await page.locator("#report").waitFor();
   assert.equal(await page.locator("#sampleNote").isVisible(), true);
   await page.locator('#ladder a[data-k="student"]').click();
   const sampleWindow = page;
@@ -186,7 +204,33 @@ try {
   await page.locator('[data-nav="library"]').click();
   await page.locator("#libQ").fill("First synthetic");
   assert.equal(await page.locator("#lib .card").count(), 1);
-  await page.locator('#lib a[data-k="faculty"]').click();
+  await page
+    .locator("#lib .card")
+    .getByRole("button", { name: "Open report" })
+    .click();
+  await page.locator("#report").waitFor();
+  assert.equal(await page.locator("#drop").isVisible(), false);
+  assert.equal(
+    await page.locator("#rTitle").textContent(),
+    "First synthetic paper",
+  );
+  const layout = await page.evaluate(() => ({
+    bars: document.getElementById("ladder").getBoundingClientRect().bottom,
+    panel: document.getElementById("reportPanel").getBoundingClientRect().top,
+  }));
+  assert.ok(layout.panel >= layout.bars);
+  await app.evaluate(({ dialog }) => {
+    dialog.showSaveDialog = async () => ({ canceled: true });
+  });
+  await page.locator("#reportPdf").click();
+  await page.getByText("Download cancelled.", { exact: true }).waitFor();
+  assert.equal(await page.locator("#reportPdf").isEnabled(), true);
+  assert.equal(
+    await page.evaluate(() => document.body.dataset.export),
+    undefined,
+  );
+  await exportPDF(page, "report", "review/report-export.pdf");
+  await page.locator('[data-lecture="faculty"]').click();
   const lectureWindow = page;
   await lectureWindow
     .locator("#pSub")
@@ -197,6 +241,7 @@ try {
     .getByText("Done. Lectures saved to your library.", { exact: true })
     .waitFor();
   assert.equal(await lectureWindow.locator(".lesson").count(), 3);
+  await exportPDF(page, "lectures", "review/background-export.pdf");
   assert.ok(
     (await lectureWindow.locator(".lesson .lb").first().textContent()).length >
       1000,
@@ -213,7 +258,9 @@ try {
     "First synthetic paper",
   );
   assert.equal(await page.locator("#prepareLectures button").count(), 3);
-  await page.locator('#prepareLectures').screenshot({path:'review/prepare-lectures.png'});
+  await page
+    .locator("#prepareLectures")
+    .screenshot({ path: "review/prepare-lectures.png" });
   for (const audience of ["student", "expert", "faculty"]) {
     await page.locator(`[data-lecture="${audience}"]`).click();
     await page
@@ -228,7 +275,9 @@ try {
       "First synthetic paper",
     );
   }
-  await page.locator('[data-nav="library"]').click();
+  await page.locator("[data-back]").click();
+  await page.locator("#lib").waitFor();
+  assert.equal(await page.locator("#report").isVisible(), false);
   await page.locator("#libQ").fill("");
   await run(page, "Partial synthetic paper", paper + " TEST_FAIL_EXPERT");
   assert.match(
@@ -240,7 +289,7 @@ try {
   assert.equal(await page.locator("#sE").textContent(), "92");
   assert.equal(await page.locator("#sG").textContent(), "20");
   assert.equal(await page.locator("#sP").textContent(), "2");
-  await page.locator('[data-nav="analyse"]').click();
+  await page.locator('[data-nav="home"]').click();
   await upload(page, paper + " TEST_CANCEL");
   await page.locator("#go").click();
   await page.locator("#cancel").click();
@@ -278,9 +327,21 @@ try {
   const cached = page;
   await cached.locator(".lesson").first().waitFor();
   assert.equal(await cached.locator(".lesson").count(), 3);
+  await page.locator("#back").click();
+  await page.locator("#lib").waitFor();
+  assert.equal(await page.locator("#report").isVisible(), false);
+  await app.evaluate(({ app }) => {
+    app.emit("activate");
+    app.emit("activate");
+    app.emit("second-instance");
+  });
+  await page.evaluate(() => {
+    window.open(location.href);
+  });
+  assert.equal(app.windows().length, 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Passed: complete panel, partial failures, model selection, library search/delete, same-window lectures and Back navigation, streaming, cached lessons, cancellation, ledger averages, light/dark UI and restart persistence.",
+    "Passed: complete panel, partial failures, model selection, library search/delete, single-window enforcement, one-step Back navigation, report/background PDF export and cancellation, streaming, cached lessons, cancellation, ledger averages, light/dark UI and restart persistence.",
   );
 } finally {
   if (app) await app.close();

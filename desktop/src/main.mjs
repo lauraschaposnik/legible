@@ -5,7 +5,10 @@ import {
   shell,
   safeStorage,
   clipboard,
+  dialog,
+  Menu,
 } from "electron";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createConnection, CHATGPT_USAGE_URL } from "./auth/client.mjs";
@@ -127,7 +130,69 @@ if (!app.requestSingleInstanceLock()) {
     handle("analyse", (body) => service.analyse(body));
     handle("lecture", (body) => service.lecture(body));
     handle("lab", () => shell.openExternal("https://airship-lab.github.io/"));
+    let exporting = false;
+    handle("exportPdf", async ({ kind, name } = {}) => {
+      idle();
+      if (exporting) throw new Error("A PDF download is already in progress.");
+      if (!["report", "lectures"].includes(kind))
+        throw new Error("Choose a report or background course.");
+      const hash = new URL(primary.webContents.getURL()).hash;
+      if (
+        kind === "report"
+          ? !hash.startsWith("#report?")
+          : !hash.startsWith("#primer-")
+      )
+        throw new Error("Open the page you want to download first.");
+      exporting = true;
+      try {
+        const safeName =
+          (typeof name === "string" ? name : "Legible")
+            .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
+            .slice(0, 150)
+            .trim() || "Legible";
+        const { canceled, filePath } = await dialog.showSaveDialog(primary, {
+          title: "Download PDF",
+          defaultPath: safeName + ".pdf",
+          filters: [{ name: "PDF document", extensions: ["pdf"] }],
+        });
+        if (canceled || !filePath) return { saved: false };
+        const pdf = await primary.webContents.printToPDF({
+          pageSize: "A4",
+          printBackground: true,
+          margins: { top: 0.6, bottom: 0.65, left: 0.55, right: 0.55 },
+          displayHeaderFooter: true,
+          headerTemplate: "<div></div>",
+          footerTemplate:
+            '<div style="font-size:9px;width:100%;text-align:center;color:#666">Legible · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+        });
+        await writeFile(filePath, pdf);
+        return { saved: true };
+      } finally {
+        exporting = false;
+      }
+    });
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
+        { label: "File", submenu: [{ role: "close" }] },
+        { role: "editMenu" },
+        {
+          label: "View",
+          submenu: [
+            { role: "resetZoom" },
+            { role: "zoomIn" },
+            { role: "zoomOut" },
+          ],
+        },
+      ]),
+    );
     function open(hash = "") {
+      if (primary && !primary.isDestroyed()) {
+        if (primary.isMinimized()) primary.restore();
+        primary.show();
+        primary.focus();
+        return primary;
+      }
       const w = new BrowserWindow({
         width: 1160,
         height: 900,
@@ -161,13 +226,8 @@ if (!app.requestSingleInstanceLock()) {
       return w;
     }
     open();
-    app.on("activate", () => {
-      if (!windows.size) open();
-    });
-    app.on("second-instance", () => {
-      primary?.show();
-      primary?.focus();
-    });
+    app.on("activate", () => open());
+    app.on("second-instance", () => open());
     app.on("window-all-closed", () => {
       if (process.platform !== "darwin") app.quit();
     });

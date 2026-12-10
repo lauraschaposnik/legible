@@ -83,6 +83,29 @@ export async function prepareArtifact() {
       '<a href="#" id="back" style="color:var(--pen)">Back to the evaluator</a>',
       '<button id="back" class="ghost" type="button">← Back to report</button>',
     );
+  html = html
+    .replaceAll('data-v="analyse"', 'data-v="home"')
+    .replaceAll('href="#analyse"', 'href="#home"')
+    .replace('data-nav="analyse">Analyse', 'data-nav="home">Home')
+    .replace('data-v="home" id="report"', 'data-v="report" id="report"')
+    .replace("← Back to report", "← Back")
+    .replace(
+      '<h2 id="rTitle">',
+      '<div class="row page-actions"><button class="ghost" data-back>← Back</button><button id="reportPdf">Download report PDF</button><span id="reportExportStatus" class="note" role="status"></span></div><h2 id="rTitle">',
+    )
+    .replace(
+      '<div class="ladder" id="ladder"></div>',
+      '<div class="ladder" id="ladder"></div><section id="reportPanel" style="margin-top:28px"><h3>The panel</h3><ol class="pipe" id="reportPipe"></ol></section>',
+    )
+    .replace(
+      '<div id="pBody"></div>',
+      '<div class="row page-actions"><button id="lecturePdf" hidden>Download background PDF</button><span id="lectureExportStatus" class="note" role="status"></span></div><div id="pBody"></div>',
+    )
+    .replace(
+      '<div class="card sub-card">',
+      '<p class="note"><a href="#report?paper=sample">View a sample report</a></p><div class="card sub-card">',
+    )
+    .replace("on the Analyse tab", "on the Home tab");
   const account = await readFile("src/account.html", "utf8");
   html = html
     .replace("</header>", "</header>\n" + account)
