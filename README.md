@@ -55,4 +55,4 @@ Developed by Prof. Laura Schaposnik as part of the [AIRSHIP Lab](https://airship
 
 ## Desktop preview
 
-The `codex/desktop-chatgpt-sign-in` branch adds a local Electron preview in [`desktop/`](desktop/README.md), with ChatGPT plan authorization, one student reader and a local report library. See its README for setup, testing and distribution limitations.
+The `codex/desktop-chatgpt-sign-in` branch adds a local Electron preview in [`desktop/`](desktop/README.md), with independent ChatGPT plan sign-in, the full five-agent panel, audience-specific background courses and a local report library. It reuses the original artifact’s layout, typography, content and six tabs; its ledger is local rather than shared. See its README for setup, testing and distribution limitations.

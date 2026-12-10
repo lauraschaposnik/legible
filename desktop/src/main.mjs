@@ -1,9 +1,16 @@
-import { app, BrowserWindow, ipcMain, shell, safeStorage } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  shell,
+  safeStorage,
+  clipboard,
+} from "electron";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { randomUUID } from "node:crypto";
 import { createConnection, CHATGPT_USAGE_URL } from "./auth/client.mjs";
-import { prepareRequest, parseReport, instructions } from "./reader.mjs";
+import { createAssessmentService } from "./assessment.mjs";
+import { AUD } from "./prompts.mjs";
 import { createLibrary } from "./library.mjs";
 app.setName("Legible");
 if (!app.requestSingleInstanceLock()) {
@@ -33,14 +40,27 @@ if (!app.requestSingleInstanceLock()) {
         await shell.openExternal(url);
       },
     });
-    let win, active;
+    const windows = new Set();
+    let primary;
     const page = pathToFileURL(join(__dirname, "index.html")).href;
+    const trusted = (url) =>
+      typeof url === "string" && url.split("#")[0] === page;
+    function broadcast(event) {
+      for (const w of windows)
+        if (!w.isDestroyed()) w.webContents.send("legible:event", event);
+    }
+    const service = createAssessmentService({
+      connection: chatgpt,
+      library,
+      notify: broadcast,
+    });
     function handle(name, fn) {
       ipcMain.handle("legible:" + name, async (event, ...args) => {
+        const w = BrowserWindow.fromWebContents(event.sender);
         if (
-          event.sender !== win?.webContents ||
-          event.senderFrame !== win.webContents.mainFrame ||
-          event.senderFrame.url !== page
+          !windows.has(w) ||
+          event.senderFrame !== w.webContents.mainFrame ||
+          !trusted(event.senderFrame.url)
         )
           throw new Error("Untrusted request");
         try {
@@ -48,70 +68,79 @@ if (!app.requestSingleInstanceLock()) {
         } catch (e) {
           return {
             ok: false,
-            error: e.code
-              ? { code: e.code, message: e.message }
-              : { message: e.message || "The operation failed." },
+            error: {
+              code: e.code,
+              message: e.message || "The operation failed.",
+            },
           };
         }
       });
     }
-    handle("session", () => chatgpt.getSession());
-    handle("signIn", (_options) =>
-      chatgpt.signIn({
-        newProfile: _options?.newProfile === true,
-        reconsent: _options?.reconsent === true,
-      }),
+    const idle = () => {
+      if (service.busy)
+        throw new Error(
+          "Wait for the panel or course to finish, or cancel it first.",
+        );
+    };
+    async function changeAccount(fn) {
+      idle();
+      try {
+        return await fn();
+      } finally {
+        broadcast({ kind: "account" });
+      }
+    }
+    handle("session", async () => ({
+      ...(await chatgpt.getSession()),
+      busy: service.busy,
+    }));
+    handle("signIn", (options) =>
+      changeAccount(() =>
+        chatgpt.signIn({
+          newProfile: options?.newProfile === true,
+          reconsent: options?.reconsent === true,
+        }),
+      ),
     );
     handle("profiles", () => chatgpt.listProfiles());
-    handle("selectProfile", (id) => chatgpt.selectProfile(id));
+    handle("selectProfile", (id) =>
+      changeAccount(() => chatgpt.selectProfile(id)),
+    );
     handle("cancelSignIn", () => chatgpt.cancelSignIn());
-    handle("disconnect", () => chatgpt.disconnect());
+    handle("disconnect", () => changeAccount(() => chatgpt.disconnect()));
     handle("models", () => chatgpt.listModels());
     handle("usage", () => shell.openExternal(CHATGPT_USAGE_URL));
     handle("library", () => library.list());
-    handle("cancel", () => active?.abort());
-    handle("analyse", async (body) => {
-      if (active) throw new Error("An assessment is already running.");
-      const request = prepareRequest(body),
-        controller = new AbortController();
-      active = controller;
-      try {
-        const session = await chatgpt.getSession();
-        if (!session.sharing)
-          throw new Error(
-            "Connect ChatGPT and approve use of your plan first.",
-          );
-        const models = await chatgpt.listModels({ signal: controller.signal });
-        if (!models.some((m) => m.slug === request.model))
-          throw new Error(
-            "This model is no longer available. Reconnect to refresh the list.",
-          );
-        const result = await chatgpt.streamResponse({
-          model: request.model,
-          input: request.text,
-          instructions,
-          signal: controller.signal,
-        });
-        controller.signal.throwIfAborted();
-        const report = parseReport(result.text);
-        return await library.save({
-          id: randomUUID(),
-          date: new Date().toISOString(),
-          title: request.title || "Untitled paper",
-          model: request.model,
-          audience: "Student",
-          characters: request.text.length,
-          report,
-        });
-      } finally {
-        active = undefined;
-      }
+    handle("remove", (id) => {
+      idle();
+      if (typeof id !== "string") throw new Error("Invalid report.");
+      return library.remove(id).then((value) => {
+        broadcast({ kind: "library" });
+        return value;
+      });
     });
-    function open() {
-      win = new BrowserWindow({
+    handle("copy", (text) => {
+      if (typeof text !== "string" || text.length > 100000)
+        throw new Error("Invalid summary.");
+      clipboard.writeText(text);
+    });
+    handle("cancel", () => service.cancel());
+    handle("analyse", (body) => service.analyse(body));
+    handle("lecture", (body) => service.lecture(body));
+    handle("openPrimer", async ({ id, audience }) => {
+      if (
+        !AUD.some((a) => a.k === audience) ||
+        (id !== "sample" && !(await library.get(id)))
+      )
+        throw new Error("Choose a saved paper.");
+      open("#primer-" + audience + "?paper=" + encodeURIComponent(id));
+    });
+    handle("lab", () => shell.openExternal("https://airship-lab.github.io/"));
+    function open(hash = "") {
+      const w = new BrowserWindow({
         width: 1160,
         height: 900,
-        minWidth: 720,
+        minWidth: 620,
         minHeight: 600,
         webPreferences: {
           preload: join(__dirname, "preload.cjs"),
@@ -120,25 +149,33 @@ if (!app.requestSingleInstanceLock()) {
           sandbox: true,
         },
       });
-      win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-      win.webContents.on("will-navigate", (e) => e.preventDefault());
-      win.webContents.session.setPermissionRequestHandler((_w, _p, callback) =>
+      windows.add(w);
+      if (!primary) primary = w;
+      w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      w.webContents.on("will-navigate", (e, url) => {
+        if (!trusted(url)) e.preventDefault();
+      });
+      w.webContents.session.setPermissionRequestHandler((_w, _p, callback) =>
         callback(false),
       );
-      win.on("closed", () => {
-        active?.abort();
-        chatgpt.cancelSignIn();
-        win = undefined;
+      w.on("closed", () => {
+        windows.delete(w);
+        if (primary === w) primary = [...windows][0];
+        if (!windows.size) {
+          service.cancel();
+          chatgpt.cancelSignIn();
+        }
       });
-      win.loadURL(page);
+      w.loadURL(page + hash);
+      return w;
     }
     open();
     app.on("activate", () => {
-      if (!win) open();
+      if (!windows.size) open();
     });
     app.on("second-instance", () => {
-      win?.show();
-      win?.focus();
+      primary?.show();
+      primary?.focus();
     });
     app.on("window-all-closed", () => {
       if (process.platform !== "darwin") app.quit();

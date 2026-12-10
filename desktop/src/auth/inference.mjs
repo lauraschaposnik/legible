@@ -16,7 +16,7 @@ export async function availableModels(token, signal, fetcher = fetch) {
 }
 export async function infer(
   token,
-  { model, input, instructions, signal },
+  { model, input, instructions, signal, onText },
   fetcher = fetch,
 ) {
   const deadline = AbortSignal.any([
@@ -74,6 +74,7 @@ export async function infer(
     if (e.type === "response.output_text.delta") {
       if (typeof e.delta !== "string") throw problem("Invalid response text.");
       text += e.delta;
+      onText?.(text);
     }
     if (e.type === "response.completed") completed = true;
     if (e.type === "response.failed" || e.type === "error")

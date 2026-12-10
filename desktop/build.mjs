@@ -24,13 +24,9 @@ await build({
   format: "esm",
   platform: "browser",
 });
-const website = await readFile("../docs/index.html", "utf8");
-await writeFile(
-  "dist/legible.css",
-  website.match(/<style>([\s\S]*?)<\/style>/)[1],
-);
-await copyFile("src/index.html", "dist/index.html");
-await copyFile("../docs/airship-logo-white.png", "dist/logo.png");
+const { prepareArtifact } = await import("./artifact-build.mjs");
+await prepareArtifact();
+
 await copyFile(
   "node_modules/pdfjs-dist/build/pdf.worker.mjs",
   "dist/pdf.worker.mjs",

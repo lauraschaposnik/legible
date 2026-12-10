@@ -1,0 +1,34 @@
+.account-strip {
+  border-bottom: 1px solid var(--line);
+  padding: 12px max(5vw, 16px);
+  background: var(--card);
+}
+.account-strip summary {
+  font-size: 14px;
+}
+.account-strip summary .note {
+  font-weight: 400;
+  margin-left: 12px;
+}
+.account-strip label {
+  margin: 0;
+}
+.account-strip select {
+  max-width: 100%;
+  font:
+    14px "IBM Plex Sans",
+    sans-serif;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.account-strip button {
+  font-size: 14px;
+  min-height: 36px;
+  padding: 0 14px;
+}
+[hidden] {
+  display: none !important;
+}

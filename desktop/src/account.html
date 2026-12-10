@@ -1,0 +1,34 @@
+<div class="account-strip">
+  <div class="wrap">
+    <details id="connection">
+      <summary>
+        ChatGPT subscription
+        <span id="account" class="note" aria-live="polite"
+          >Checking connection…</span
+        >
+      </summary>
+      <div class="row">
+        <label for="profiles">Account</label
+        ><select id="profiles" aria-label="ChatGPT account"></select
+        ><button id="connect">Continue with ChatGPT</button
+        ><button id="addAccount" class="ghost">Add account</button
+        ><button id="disconnect" class="ghost" hidden>Disconnect</button
+        ><button id="cancelLogin" class="ghost" hidden>Cancel sign-in</button>
+      </div>
+      <div class="row">
+        <label for="quickModel">Readers &amp; course planner</label
+        ><select id="quickModel"></select
+        ><label for="standardModel">Editor, reviewer &amp; lecturers</label
+        ><select id="standardModel"></select
+        ><button id="refreshModels" class="ghost">Refresh models</button
+        ><button id="usage" class="ghost">Plan usage</button>
+      </div>
+      <p class="note">
+        Each panel makes five independent calls using your ChatGPT plan.
+        Lectures run only when requested. Both model choices can use the same
+        model.
+      </p>
+      <p id="accountStatus" class="note" aria-live="polite"></p>
+    </details>
+  </div>
+</div>

@@ -9,12 +9,16 @@ const methods = [
   "models",
   "usage",
   "library",
+  "remove",
+  "copy",
   "analyse",
+  "lecture",
+  "openPrimer",
+  "lab",
   "cancel",
 ];
-contextBridge.exposeInMainWorld(
-  "legible",
-  Object.fromEntries(
+contextBridge.exposeInMainWorld("legible", {
+  ...Object.fromEntries(
     methods.map((name) => [
       name,
       async (...args) => {
@@ -24,4 +28,9 @@ contextBridge.exposeInMainWorld(
       },
     ]),
   ),
-);
+  onEvent(callback) {
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on("legible:event", listener);
+    return () => ipcRenderer.removeListener("legible:event", listener);
+  },
+});

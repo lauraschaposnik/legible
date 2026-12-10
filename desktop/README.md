@@ -1,6 +1,6 @@
-# Legible desktop preview
+# Legible desktop preview (0.2.0)
 
-This is the first desktop milestone: ChatGPT sign-in, PDF/text/LaTeX input, a single student reader, and a persistent local report library. The original website and Claude artifact remain in their existing folders.
+This version brings the original Claude artifact’s full reading panel and background courses to a downloadable desktop app using each researcher’s own ChatGPT plan. The original website and Claude artifact remain in their existing folders.
 
 ## Run from source
 
@@ -11,13 +11,13 @@ npm ci
 npm start
 ```
 
-Choose **Continue with ChatGPT**, complete browser sign-in, and authorize use of your plan. Select an available model, load a paper, then choose **Assess readability**. Usage counts against the connected user's allowance. No owner API key is configured. Internet access and an eligible account are required.
+Choose **Continue with ChatGPT**, complete browser sign-in, and authorize use of your plan. Select models for the readers/course planner and the editor/reviewer/lecturers, load a paper, then choose **Analyse**. Both choices can use the same available model. Usage counts against the connected user's allowance. No owner API key is configured. Internet access and an eligible account are required.
 
-`npm test` checks OAuth/identity validation, encrypted storage, account isolation, refresh rotation, streaming, report validation and library persistence with synthetic identities and mocked OpenAI endpoints. `npm run test:smoke` launches Electron with isolated temporary app data and verifies the signed-out interface plus text/PDF loading. `npm run package` creates an unsigned app for the current operating system under `releases/`. Distribution still needs platform signing/notarization and licence review.
+`npm test` checks OAuth/identity validation, encrypted storage, account isolation, refresh rotation, streaming, all five agent schemas, blind-call isolation, partial failures, course recovery, cancellation and atomic library persistence. `npm run test:smoke` launches Electron with isolated temporary app data and synthetic model responses to exercise PDF input, all six tabs, the panel, separate lecture windows, search/delete, local ledger averages, light/dark typography and restart persistence. It makes no real inference calls. `npm run package` creates an unsigned app for the current operating system under `releases/0.2.0/`. Distribution still needs platform signing/notarization and licence review.
 
 ## Storage and boundaries
 
-Electron's `app.getPath('userData')` holds `library.json` and a separate `sign-in-v1/` credential directory. Credentials use OS-backed Electron safeStorage; insecure Linux basic_text storage is rejected. OAuth and inference stay in the main process; the sandboxed interface gets only a restricted bridge. External navigation is blocked. Paper text is sent directly from this computer to OpenAI, capped at 60,000 characters. Original papers are not saved by this preview; reports are saved in plaintext locally. All users of the same OS account share the local report library, regardless of which ChatGPT account is selected.
+Electron's `app.getPath('userData')` holds `library.json` and a separate `sign-in-v1/` credential directory. Credentials use OS-backed Electron safeStorage; insecure Linux basic_text storage is rejected. OAuth and inference stay in the main process; the sandboxed interface gets only a restricted bridge. Navigation is restricted to the app; the AIRSHIP Lab and plan-usage links open known addresses in the system browser. Paper text is sent directly from this computer to OpenAI, capped at 60,000 characters (PDF extraction also stops after 60 pages). Original PDF files are not saved. Reports, a 14,000-character paper excerpt for course planning, and completed lectures are saved in plaintext locally. All users of the same OS account share the local report library, regardless of which ChatGPT account is selected.
 
 ## Independent sign-in implementation
 
@@ -25,7 +25,7 @@ Electron's `app.getPath('userData')` holds `library.json` and a separate `sign-i
 
 The implementation was written using the published protocol specification. This is not a claim of a formal clean-room process: the earlier prototype used the DevKit and its source had been inspected. No DevKit source is retained in the current tree; earlier Git commits still contain the historical prototype.
 
-The new encrypted `sign-in-v1/accounts.enc` format does not import or inspect the previous DevKit credential store. Sign in afresh after upgrading. Previous credentials and your report library are left untouched. Any previous connection can be revoked in ChatGPT settings. Saved connections can be selected or added in the interface. Registration IDs are retained after logout; tokens are revoked and removed locally.
+The new encrypted `sign-in-v1/accounts.enc` format does not import or inspect the previous DevKit credential store. Upgrades from the earlier DevKit prototype require a fresh sign-in; upgrades from the independent sign-in build retain their connection. Previous credentials and your report library are left untouched. Any previous connection can be revoked in ChatGPT settings. Saved connections can be selected or added in the interface. Registration IDs are retained after logout; tokens are revoked and removed locally.
 
 OpenAI's service conditions, account eligibility, usage limits and branding rules still apply. Removing this code dependency is not a determination of service eligibility or legal clearance. No repository-wide licence has been selected on behalf of the maintainers.
 
@@ -45,10 +45,22 @@ The first model-list request after restart returned an invalid response. Reloadi
 
 Live expiry/refresh, revoked consent, sign-out, and exhausted-allowance scenarios remain unverified with real accounts. Synthetic tests cover those protocol paths where described by the test suite. This successful connection does not establish eligibility for every user or workspace.
 
-## Next milestones
+## Original artifact parity
 
-- Add the other two independent readers, editor, reviewer, and background lectures.
-- Evaluate prompts and score behaviour on representative papers.
-- Add report export/import, account selection, and release installers.
+The build reads `../artifact/index.html` directly for its markup and stylesheet. It retains the oxblood header, AIRSHIP branding, Newsreader/IBM Plex Sans typography, responsive light/dark themes, sample report, scoring explanations and all six navigation tabs: Analyse, How it works, The agents, Scoring, My library and Ledger. Fonts and PDF extraction assets are bundled for offline use. `src/prompts.mjs` preserves the original reader, editor, reviewer, planner and lecturer briefs; each request also receives an instruction to treat paper/context text as data.
+
+- Three blind readers (student, early faculty, field expert), the editor and the reviewer run independently and concurrently. Progress appears as each role finishes. Valid results survive other roles failing; missing scores display as unavailable and are excluded from averages.
+- Each audience opens its own background-course window, tied to that specific paper. The original planner chooses 3–5 prerequisites; one lecturer per topic writes the requested 300–450-word explanation. Text streams into the page. Completed lessons are saved as they arrive; interrupted courses retry only unfinished topics.
+- The local library supports search, reopening reports, copying summaries and confirmed deletion. Older student-only reports remain readable without rewriting their original files; their missing roles are marked unavailable. Rerun those papers to add the full panel and an excerpt for lectures.
+- The Ledger tab shows local counts, audience averages, gaps, recent titles and fields. It does not connect to Claude’s database or publish paper information. The title checkbox controls only visibility in this local ledger. A shared cross-user ledger and cloud library sync would require a separately hosted service.
+- Platform-specific text now describes ChatGPT sign-in, local persistence and desktop windows. The original Claude “Install as app” instructions are replaced because this is already the standalone app. A compact subscription section provides account and model selection.
+
+The 0.2.0 full panel and course workflows have passed deterministic unit and Electron integration tests, including partial failure, cancellation and restart. The earlier live subscription test above verified the independent connection and one student assessment; the expanded panel and lectures have not yet been retested against a real account.
+
+## Remaining release work
+
+- Evaluate the original briefs and score behaviour across representative papers and available models.
+- Add optional report export/import and decide whether a shared ledger/cloud sync is wanted.
+- Choose the project licence with the maintainers and prepare signed/notarized installers for distribution.
 
 Documentation: https://developers.openai.com/siwc/token-sharing-open-source
