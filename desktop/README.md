@@ -37,9 +37,13 @@ Protocol references (consulted 10 December 2026):
 - https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference
 - https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery
 
-## Validation still requiring a person
+## Live validation
 
-A real user must sign in, authorize plan usage, and complete an assessment. Check that the account shows in ChatGPT usage settings, then restart Legible and reopen the saved report. Also check declined permission, cancellation, sign-out, an expired session, and an exhausted allowance with suitable test accounts. Automated local tests do not establish that OpenAI has admitted a particular account/client.
+On 10 December 2026, the packaged macOS app completed browser sign-in with user consent, discovered account models, and completed a GPT-6.2-Sol assessment through the user's ChatGPT plan. The synthetic diffusion test returned a validated report with comprehension 92/100 and saved it to the local library. A full app restart preserved the connected account and report; the saved report reopened successfully.
+
+The first model-list request after restart returned an invalid response. Reloading the interface recovered the model list and enabled assessments without another sign-in. The cause of that transient response was not established.
+
+Live expiry/refresh, revoked consent, sign-out, and exhausted-allowance scenarios remain unverified with real accounts. Synthetic tests cover those protocol paths where described by the test suite. This successful connection does not establish eligibility for every user or workspace.
 
 ## Next milestones
 
