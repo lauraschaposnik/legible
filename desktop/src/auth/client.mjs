@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createVault } from "./vault.mjs";
+import { createVault, createMemoryVault } from "./vault.mjs";
 import {
   createProtocol,
   browserAuthorization,
@@ -58,12 +58,15 @@ function tokens(data, receivedAt = Date.now()) {
 // The injected transport is used by deterministic tests, never supplied by the renderer.
 export function createConnection({
   storageDir,
+  sessionOnly = false,
   credentialEncryption,
   openBrowser,
   fetcher = fetch,
 }) {
-  const vault = createVault(storageDir, credentialEncryption),
-    protocol = createProtocol(fetcher);
+  const vault = sessionOnly
+    ? createMemoryVault()
+    : createVault(storageDir, credentialEncryption);
+  const protocol = createProtocol(fetcher);
   let tail = Promise.resolve(),
     login,
     changing = false;

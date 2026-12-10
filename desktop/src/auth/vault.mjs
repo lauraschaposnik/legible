@@ -48,3 +48,21 @@ export function createVault(directory, encryption) {
     },
   };
 }
+
+// Session credentials never enter the filesystem or OS credential store.
+export function createMemoryVault() {
+  let value = {
+    version: 1,
+    hostId: "urn:uuid:" + randomUUID(),
+    accounts: [],
+    selected: null,
+  };
+  return {
+    async read() {
+      return structuredClone(value);
+    },
+    async write(next) {
+      value = structuredClone(next);
+    },
+  };
+}

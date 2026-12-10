@@ -24,6 +24,7 @@ export function setupAccount() {
         !selection().quickModel ||
         !selection().standardModel;
     for (const id of [
+      "rememberSignIn",
       "profiles",
       "connect",
       "disconnect",
@@ -58,6 +59,7 @@ export function setupAccount() {
     controls();
     try {
       const s = await api.session();
+      $("rememberSignIn").checked = s.rememberSignIn === true;
       sharing = s.sharing;
       busy = s.busy;
       $("profiles").replaceChildren();
@@ -101,6 +103,7 @@ export function setupAccount() {
         if (!models.length) status("No models are available for this account.");
       }
     } catch (e) {
+      $("account").textContent = "Connection unavailable";
       status(e.message);
       $("connection").open = true;
     } finally {
@@ -132,6 +135,21 @@ export function setupAccount() {
       controls();
     }
   }
+  $("rememberSignIn").onchange = async () => {
+    loading = true;
+    controls();
+    try {
+      await api.storageMode($("rememberSignIn").checked);
+      status(
+        $("rememberSignIn").checked
+          ? "Remembered sign-in uses secure OS storage. Existing saved connections appear here."
+          : "Session-only sign-in: no Keychain access. Sign in again after quitting the app.",
+      );
+    } catch (e) {
+      status(e.message);
+    }
+    await refresh();
+  };
   $("connect").onclick = () => connect();
   $("addAccount").onclick = () => connect(true);
   $("cancelLogin").onclick = () =>

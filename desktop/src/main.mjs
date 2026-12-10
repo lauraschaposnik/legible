@@ -9,39 +9,50 @@ import {
   Menu,
 } from "electron";
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pdfFileName } from "./filenames.mjs";
 import { pathToFileURL } from "node:url";
 import { createConnection, CHATGPT_USAGE_URL } from "./auth/client.mjs";
 import { createAssessmentService } from "./assessment.mjs";
 import { createLibrary } from "./library.mjs";
 app.setName("Legible");
+// Honour an explicit profile directory for isolated QA and separate local profiles.
+const dataDirectory = app.commandLine.getSwitchValue("user-data-dir");
+if (dataDirectory) app.setPath("userData", resolve(dataDirectory));
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.whenReady().then(async () => {
     const root = app.getPath("userData");
     const library = createLibrary(root);
-    const chatgpt = createConnection({
-      storageDir: join(root, "sign-in-v1"),
-      credentialEncryption: {
-        id: "electron-safe-storage-v1",
-        isAvailable: () =>
-          safeStorage.isEncryptionAvailable() &&
-          (process.platform !== "linux" ||
-            safeStorage.getSelectedStorageBackend() !== "basic_text"),
-        encrypt: (s) => safeStorage.encryptString(s),
-        decrypt: (b) => safeStorage.decryptString(Buffer.from(b)),
-      },
-      openBrowser: async (url) => {
-        const u = new URL(url);
-        if (
-          u.protocol !== "https:" ||
-          !["auth.openai.com", "chatgpt.com"].includes(u.hostname)
-        )
-          throw new Error("Unexpected sign-in address.");
-        await shell.openExternal(url);
-      },
-    });
+    const makeConnection = (sessionOnly) =>
+      createConnection({
+        sessionOnly,
+        storageDir: join(root, "sign-in-v1"),
+        credentialEncryption: {
+          id: "electron-safe-storage-v1",
+          isAvailable: () =>
+            safeStorage.isEncryptionAvailable() &&
+            (process.platform !== "linux" ||
+              safeStorage.getSelectedStorageBackend() !== "basic_text"),
+          encrypt: (s) => safeStorage.encryptString(s),
+          decrypt: (b) => safeStorage.decryptString(Buffer.from(b)),
+        },
+        openBrowser: async (url) => {
+          const u = new URL(url);
+          if (
+            u.protocol !== "https:" ||
+            !["auth.openai.com", "chatgpt.com"].includes(u.hostname)
+          )
+            throw new Error("Unexpected sign-in address.");
+          await shell.openExternal(url);
+        },
+      });
+    // Session-only is the default: no Keychain/OS credential access on startup.
+    const sessionConnection = makeConnection(true);
+    let savedConnection,
+      rememberSignIn = false,
+      chatgpt = sessionConnection;
     const windows = new Set();
     let primary;
     const page = pathToFileURL(join(__dirname, "index.html")).href;
@@ -52,7 +63,11 @@ if (!app.requestSingleInstanceLock()) {
         if (!w.isDestroyed()) w.webContents.send("legible:event", event);
     }
     const service = createAssessmentService({
-      connection: chatgpt,
+      connection: {
+        getSession: (...args) => chatgpt.getSession(...args),
+        listModels: (...args) => chatgpt.listModels(...args),
+        streamResponse: (...args) => chatgpt.streamResponse(...args),
+      },
       library,
       notify: broadcast,
     });
@@ -95,7 +110,17 @@ if (!app.requestSingleInstanceLock()) {
     handle("session", async () => ({
       ...(await chatgpt.getSession()),
       busy: service.busy,
+      rememberSignIn,
     }));
+    handle("storageMode", (remember) =>
+      changeAccount(async () => {
+        chatgpt.cancelSignIn();
+        rememberSignIn = remember === true;
+        chatgpt = rememberSignIn
+          ? (savedConnection ??= makeConnection(false))
+          : sessionConnection;
+      }),
+    );
     handle("signIn", (options) =>
       changeAccount(() =>
         chatgpt.signIn({
@@ -145,14 +170,9 @@ if (!app.requestSingleInstanceLock()) {
         throw new Error("Open the page you want to download first.");
       exporting = true;
       try {
-        const safeName =
-          (typeof name === "string" ? name : "Legible")
-            .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
-            .slice(0, 150)
-            .trim() || "Legible";
         const { canceled, filePath } = await dialog.showSaveDialog(primary, {
           title: "Download PDF",
-          defaultPath: safeName + ".pdf",
+          defaultPath: pdfFileName(name),
           filters: [{ name: "PDF document", extensions: ["pdf"] }],
         });
         if (canceled || !filePath) return { saved: false };

@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const methods = [
   "session",
+  "storageMode",
   "profiles",
   "selectProfile",
   "signIn",

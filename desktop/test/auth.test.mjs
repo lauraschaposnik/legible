@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
@@ -427,4 +427,37 @@ test("SSE parser accepts split UTF8/chunks and rejects incomplete events", async
       ),
     /stopped/,
   );
+});
+
+test("session-only sign-in supports plan use and refresh without disk or Keychain, and is forgotten on restart", async (t) => {
+  const f = await fixture(t);
+  const options = {
+    ...f.options,
+    sessionOnly: true,
+    credentialEncryption: {
+      isAvailable() {
+        throw new Error("Keychain must not be accessed");
+      },
+      encrypt() {
+        throw new Error("Must not encrypt to disk");
+      },
+      decrypt() {
+        throw new Error("Must not read stored credentials");
+      },
+    },
+  };
+  const client = createConnection(options);
+  f.expiry = 1;
+  assert.equal((await client.signIn()).sharing, true);
+  assert.equal((await client.listModels())[0].slug, "test-model");
+  assert.equal(f.refreshCount, 1);
+  assert.deepEqual(await readdir(f.dir), []);
+  assert.equal(
+    (await createConnection(options).getSession()).status,
+    "disconnected",
+  );
+  assert.equal((await client.getSession()).sharing, true);
+  await client.disconnect();
+  assert.equal((await client.getSession()).sharing, false);
+  assert.deepEqual(await readdir(f.dir), []);
 });

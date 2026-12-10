@@ -16,7 +16,13 @@ async function launch(main, userData) {
     launcher,
     `require('electron').app.setPath('userData',${JSON.stringify(userData)});require(${JSON.stringify(main)});`,
   );
-  app = await electron.launch({ args: [launcher], cwd: process.cwd() });
+  app = await electron.launch({
+    args: [launcher],
+    cwd: process.cwd(),
+    ...(process.env.LEGIBLE_ELECTRON
+      ? { executablePath: process.env.LEGIBLE_ELECTRON }
+      : {}),
+  });
   app.on("window", (page) =>
     page.on("pageerror", (e) => errors.push(e.message)),
   );

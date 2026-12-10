@@ -36,17 +36,15 @@ await cp("node_modules/pdfjs-dist/standard_fonts", "dist/standard_fonts", {
   recursive: true,
 });
 await cp("node_modules/pdfjs-dist/wasm", "dist/wasm", { recursive: true });
-// Preserve notices for the production dependencies actually installed on this host.
-const { execFileSync } = await import("node:child_process");
+// These packages supply the runtime JS and bundled browser assets. PDF.js's
+// optional Node canvas dependency is not used or shipped by the sandboxed UI.
 const { readdir } = await import("node:fs/promises");
-const paths = execFileSync(
-  "npm",
-  ["ls", "--omit=dev", "--all", "--parseable"],
-  { encoding: "utf8" },
-)
-  .trim()
-  .split("\n")
-  .slice(1);
+const paths = [
+  "jose",
+  "pdfjs-dist",
+  "@fontsource-variable/newsreader",
+  "@fontsource/ibm-plex-sans",
+].map((name) => "node_modules/" + name);
 const manifest = [];
 for (const directory of paths) {
   const pkg = JSON.parse(await readFile(directory + "/package.json", "utf8"));
