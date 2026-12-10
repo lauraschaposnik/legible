@@ -3,7 +3,6 @@ import {
   BrowserWindow,
   ipcMain,
   shell,
-  safeStorage,
   clipboard,
   dialog,
   Menu,
@@ -25,34 +24,18 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     const root = app.getPath("userData");
     const library = createLibrary(root);
-    const makeConnection = (sessionOnly) =>
-      createConnection({
-        sessionOnly,
-        storageDir: join(root, "sign-in-v1"),
-        credentialEncryption: {
-          id: "electron-safe-storage-v1",
-          isAvailable: () =>
-            safeStorage.isEncryptionAvailable() &&
-            (process.platform !== "linux" ||
-              safeStorage.getSelectedStorageBackend() !== "basic_text"),
-          encrypt: (s) => safeStorage.encryptString(s),
-          decrypt: (b) => safeStorage.decryptString(Buffer.from(b)),
-        },
-        openBrowser: async (url) => {
-          const u = new URL(url);
-          if (
-            u.protocol !== "https:" ||
-            !["auth.openai.com", "chatgpt.com"].includes(u.hostname)
-          )
-            throw new Error("Unexpected sign-in address.");
-          await shell.openExternal(url);
-        },
-      });
-    // Session-only is the default: no Keychain/OS credential access on startup.
-    const sessionConnection = makeConnection(true);
-    let savedConnection,
-      rememberSignIn = false,
-      chatgpt = sessionConnection;
+    const chatgpt = createConnection({
+      sessionOnly: true,
+      openBrowser: async (url) => {
+        const u = new URL(url);
+        if (
+          u.protocol !== "https:" ||
+          !["auth.openai.com", "chatgpt.com"].includes(u.hostname)
+        )
+          throw new Error("Unexpected sign-in address.");
+        await shell.openExternal(url);
+      },
+    });
     const windows = new Set();
     let primary;
     const page = pathToFileURL(join(__dirname, "index.html")).href;
@@ -63,11 +46,7 @@ if (!app.requestSingleInstanceLock()) {
         if (!w.isDestroyed()) w.webContents.send("legible:event", event);
     }
     const service = createAssessmentService({
-      connection: {
-        getSession: (...args) => chatgpt.getSession(...args),
-        listModels: (...args) => chatgpt.listModels(...args),
-        streamResponse: (...args) => chatgpt.streamResponse(...args),
-      },
+      connection: chatgpt,
       library,
       notify: broadcast,
     });
@@ -110,17 +89,7 @@ if (!app.requestSingleInstanceLock()) {
     handle("session", async () => ({
       ...(await chatgpt.getSession()),
       busy: service.busy,
-      rememberSignIn,
     }));
-    handle("storageMode", (remember) =>
-      changeAccount(async () => {
-        chatgpt.cancelSignIn();
-        rememberSignIn = remember === true;
-        chatgpt = rememberSignIn
-          ? (savedConnection ??= makeConnection(false))
-          : sessionConnection;
-      }),
-    );
     handle("signIn", (options) =>
       changeAccount(() =>
         chatgpt.signIn({

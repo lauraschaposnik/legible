@@ -43,20 +43,20 @@ Run the packaged smoke test on the **matching operating system**. This launches 
 
 ```sh
 # Apple Silicon Mac
-npm run test:packaged -- releases/0.2.4/Legible-darwin-arm64/Legible.app/Contents/MacOS/Legible arm64
+npm run test:packaged -- releases/0.2.5/Legible-darwin-arm64/Legible.app/Contents/MacOS/Legible arm64
 
 # Intel Mac (also runs through Rosetta on this Apple Silicon Mac)
-npm run test:packaged -- releases/0.2.4/Legible-darwin-x64/Legible.app/Contents/MacOS/Legible x64
+npm run test:packaged -- releases/0.2.5/Legible-darwin-x64/Legible.app/Contents/MacOS/Legible x64
 
 # Windows x64, PowerShell or Command Prompt
-npm run test:packaged -- releases/0.2.4/Legible-win32-x64/Legible.exe x64
+npm run test:packaged -- releases/0.2.5/Legible-win32-x64/Legible.exe x64
 ```
 
 It checks startup, actual process architecture, PDF import, Unicode paths, library/report navigation, cached lectures, both PDF exports, Back, one window, packaged JWT dependency loading, session-only mode and report persistence after restarting. The save-dialog selection is automated; manually verify the real native dialog before release. No model inference or real sign-in occurs. Results are written under `review/` locally.
 
-Session-only sign-in is the default on both operating systems. It keeps tokens and registrations in process memory, never reads old encrypted accounts, and never calls Keychain/OS credential storage. The user signs in again after quitting. Reports and lessons remain saved. Tests cover token refresh, disconnect and restart isolation without any filesystem or credential-store access.
+Sign-in is session-only on both operating systems. It keeps tokens and registrations in process memory, never reads old encrypted accounts, and never calls Keychain/OS credential storage. The user signs in again after quitting. Reports and lessons remain saved. Tests cover token refresh, disconnect and restart isolation without any filesystem or credential-store access.
 
-Users who explicitly select **Remember sign-in on this computer** opt into OS-encrypted storage. Select it again after restarting to restore a saved connection. macOS may ask for Keychain access after changing an ad-hoc build. Cancelling access must not cause plaintext credential storage; switch back to session-only mode instead. Consistent distribution signing is still needed for smooth remembered-session upgrades. Never copy credentials between operating systems.
+The desktop interface has no remembered-sign-in control and does not access Keychain or other OS credential storage. Older encrypted files remain untouched. Never copy credentials between operating systems.
 
 The source integration suite can also use a particular Electron runtime with the `LEGIBLE_ELECTRON` environment variable. Use the unmodified Electron runtime executable, not a packaged Legible executable, because this suite supplies its own temporary app entry point.
 
@@ -66,7 +66,7 @@ A Mac cross-build cannot establish Windows runtime compatibility. On a Windows m
 
 1. Run `npm ci`, `npm test`, `npm run test:smoke`, `npm run package:windows` and the packaged smoke test above.
 2. Verify browser sign-in returns through the loopback callback, consent works and a short synthetic assessment uses the connected account's allowance.
-3. Restart and confirm default session-only sign-in is forgotten while the report remains. If the tester consents to remembered mode, verify Windows credential encryption and reconnection separately.
+3. Restart and confirm default session-only sign-in is forgotten while the report remains.
 4. Exercise the actual file chooser, drag-and-drop, save/cancel/overwrite dialogs, clipboard and PDF viewing. Include folders with spaces and non-ASCII characters.
 5. Verify that relaunching focuses one window, closing the last window exits, and the library survives restarting/upgrading.
 6. Test a downloaded, extracted build on a clean machine; resolve signing/SmartScreen and installer packaging before calling it a public release.
@@ -84,3 +84,6 @@ Version 0.2.4: all 30 unit tests and the source Electron integration suite passe
 An earlier attempt to use the native preview's Keychain storage returned macOS `userCanceledErr`. The user declined Keychain access, so session-only authentication was added and made the default. No Keychain permission is needed in this mode. Real remembered-session access on this native preview and Windows runtime behavior remain unverified; there is no plaintext persistence fallback.
 
 The native Apple Silicon 0.2.4 preview subsequently completed real browser sign-in and ChatGPT plan consent in session-only mode. The interface confirmed an active plan connection and loaded eight available models, with Remember sign-in unchecked. No Keychain access was used for this connection. This check did not run a new assessment or consume model inference allowance; native remembered-session storage and Windows runtime behavior remain unverified.
+
+
+Version 0.2.5 removes the remembered-sign-in control and explanation from the subscription section, and removes its desktop IPC handler. Sign-in is session-only with no OS credential-store access.

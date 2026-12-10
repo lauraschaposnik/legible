@@ -65,11 +65,7 @@ async function launch() {
   await page
     .getByText("Not connected · disconnected", { exact: true })
     .waitFor();
-  assert.equal(await page.locator("#rememberSignIn").isChecked(), false);
-  assert.equal(
-    (await page.evaluate(() => window.legible.session())).rememberSignIn,
-    false,
-  );
+  assert.equal(await page.locator("#rememberSignIn").count(), 0);
   return { page, state };
 }
 async function exportPdf(page, kind) {
