@@ -89,14 +89,15 @@ try {
   assert.equal(await page.locator("#agentCards .card").count(), 7);
   await page.locator('[data-nav="analyse"]').click();
   assert.equal(await page.locator("#sampleNote").isVisible(), true);
-  const childPromise = app.waitForEvent("window");
   await page.locator('#ladder a[data-k="student"]').click();
-  const sampleWindow = await childPromise;
+  const sampleWindow = page;
   await sampleWindow
     .getByText("Run a paper through the panel first, then click an audience.")
     .waitFor();
   assert.equal(await sampleWindow.locator("#pGo").isVisible(), false);
-  await sampleWindow.close();
+  assert.equal(app.windows().length, 1);
+  await page.locator("#back").click();
+  await page.locator("#report").waitFor();
   await app.close();
   app = undefined;
   console.log(
@@ -185,9 +186,8 @@ try {
   await page.locator('[data-nav="library"]').click();
   await page.locator("#libQ").fill("First synthetic");
   assert.equal(await page.locator("#lib .card").count(), 1);
-  const lecturePromise = app.waitForEvent("window");
   await page.locator('#lib a[data-k="faculty"]').click();
-  const lectureWindow = await lecturePromise;
+  const lectureWindow = page;
   await lectureWindow
     .locator("#pSub")
     .filter({ hasText: "First synthetic paper" })
@@ -205,7 +205,30 @@ try {
     path: "review/background-lectures.png",
     fullPage: true,
   });
-  await lectureWindow.close();
+  assert.equal(app.windows().length, 1);
+  await page.locator("#back").click();
+  await page.locator("#prepareLectures").waitFor();
+  assert.equal(
+    await page.locator("#rTitle").textContent(),
+    "First synthetic paper",
+  );
+  assert.equal(await page.locator("#prepareLectures button").count(), 3);
+  await page.locator('#prepareLectures').screenshot({path:'review/prepare-lectures.png'});
+  for (const audience of ["student", "expert", "faculty"]) {
+    await page.locator(`[data-lecture="${audience}"]`).click();
+    await page
+      .locator("#pSub")
+      .filter({ hasText: "First synthetic paper" })
+      .waitFor();
+    assert.equal(app.windows().length, 1);
+    await page.locator("#back").click();
+    await page.locator("#prepareLectures").waitFor();
+    assert.equal(
+      await page.locator("#rTitle").textContent(),
+      "First synthetic paper",
+    );
+  }
+  await page.locator('[data-nav="library"]').click();
   await page.locator("#libQ").fill("");
   await run(page, "Partial synthetic paper", paper + " TEST_FAIL_EXPERT");
   assert.match(
@@ -247,18 +270,17 @@ try {
     .filter({ hasText: "First synthetic paper" })
     .waitFor();
   assert.equal(await page.locator("#lib .card").count(), 2);
-  const reopen = app.waitForEvent("window");
   await page
     .locator("#lib .card")
     .filter({ hasText: "First synthetic paper" })
     .locator('a[data-k="faculty"]')
     .click();
-  const cached = await reopen;
+  const cached = page;
   await cached.locator(".lesson").first().waitFor();
   assert.equal(await cached.locator(".lesson").count(), 3);
   assert.deepEqual(errors, []);
   console.log(
-    "Passed: complete panel, partial failures, model selection, library search/delete, correct-paper lecture windows, streaming, cached lessons, cancellation, ledger averages, light/dark UI and restart persistence.",
+    "Passed: complete panel, partial failures, model selection, library search/delete, same-window lectures and Back navigation, streaming, cached lessons, cancellation, ledger averages, light/dark UI and restart persistence.",
   );
 } finally {
   if (app) await app.close();

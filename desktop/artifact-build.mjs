@@ -35,7 +35,7 @@ export async function prepareArtifact() {
       "The three readers use your selected reader model and never see each other's notes or the reviewer's report; the editor and reviewer use your selected standard model.",
     ],
     ["judgement of Claude agents", "judgement of AI agents"],
-    ["in a new tab,", "in a new window,"],
+    ["in a new tab,", "on a page in this app,"],
     ["people who used it", "papers with complete panels"],
     [
       "Shared counters load once you are signed in.",
@@ -51,7 +51,7 @@ export async function prepareArtifact() {
       "PDF text extracted in your browser",
       "PDF text extracted on your computer",
     ],
-    ["opens a new tab.", "opens a new window."],
+    ["opens a new tab.", "opens a lecture page in this app."],
     ["saved in your browser.", "saved on your computer."],
     [
       "go into the shared ledger that feeds the counters.",
@@ -69,6 +69,20 @@ export async function prepareArtifact() {
     /  <div class="wip" id="installBox"[\s\S]*?(?=\n<\/div><\/section>)/,
     '  <div class="disc" id="installHint"><b>You are using the Legible desktop app.</b> Your reports and background lectures are saved automatically on this computer and remain available after restarting. Sign in with your own ChatGPT account to run the agents.</div>',
   );
+  html = html
+    .replace(
+      '<p class="sample hidden" id="sampleNote">',
+      `<section id="prepareLectures" style="margin-top:40px" aria-labelledby="lectureHeading">
+    <h2 id="lectureHeading">Prepare Lectures</h2>
+    <p class="note">Choose the audience to prepare or revisit their background lectures.</p>
+    <div class="row"><button data-lecture="student">Student</button><button data-lecture="faculty">Early faculty</button><button data-lecture="expert">Field expert</button></div>
+  </section>
+  <p class="sample hidden" id="sampleNote">`,
+    )
+    .replace(
+      '<a href="#" id="back" style="color:var(--pen)">Back to the evaluator</a>',
+      '<button id="back" class="ghost" type="button">← Back to report</button>',
+    );
   const account = await readFile("src/account.html", "utf8");
   html = html
     .replace("</header>", "</header>\n" + account)

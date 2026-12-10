@@ -10,7 +10,6 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createConnection, CHATGPT_USAGE_URL } from "./auth/client.mjs";
 import { createAssessmentService } from "./assessment.mjs";
-import { AUD } from "./prompts.mjs";
 import { createLibrary } from "./library.mjs";
 app.setName("Legible");
 if (!app.requestSingleInstanceLock()) {
@@ -127,14 +126,6 @@ if (!app.requestSingleInstanceLock()) {
     handle("cancel", () => service.cancel());
     handle("analyse", (body) => service.analyse(body));
     handle("lecture", (body) => service.lecture(body));
-    handle("openPrimer", async ({ id, audience }) => {
-      if (
-        !AUD.some((a) => a.k === audience) ||
-        (id !== "sample" && !(await library.get(id)))
-      )
-        throw new Error("Choose a saved paper.");
-      open("#primer-" + audience + "?paper=" + encodeURIComponent(id));
-    });
     handle("lab", () => shell.openExternal("https://airship-lab.github.io/"));
     function open(hash = "") {
       const w = new BrowserWindow({

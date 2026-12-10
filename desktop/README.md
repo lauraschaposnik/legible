@@ -1,4 +1,4 @@
-# Legible desktop preview (0.2.0)
+# Legible desktop preview (0.2.1)
 
 This version brings the original Claude artifact’s full reading panel and background courses to a downloadable desktop app using each researcher’s own ChatGPT plan. The original website and Claude artifact remain in their existing folders.
 
@@ -13,7 +13,7 @@ npm start
 
 Choose **Continue with ChatGPT**, complete browser sign-in, and authorize use of your plan. Select models for the readers/course planner and the editor/reviewer/lecturers, load a paper, then choose **Analyse**. Both choices can use the same available model. Usage counts against the connected user's allowance. No owner API key is configured. Internet access and an eligible account are required.
 
-`npm test` checks OAuth/identity validation, encrypted storage, account isolation, refresh rotation, streaming, all five agent schemas, blind-call isolation, partial failures, course recovery, cancellation and atomic library persistence. `npm run test:smoke` launches Electron with isolated temporary app data and synthetic model responses to exercise PDF input, all six tabs, the panel, separate lecture windows, search/delete, local ledger averages, light/dark typography and restart persistence. It makes no real inference calls. `npm run package` creates an unsigned app for the current operating system under `releases/0.2.0/`. Distribution still needs platform signing/notarization and licence review.
+`npm test` checks OAuth/identity validation, encrypted storage, account isolation, refresh rotation, streaming, all five agent schemas, blind-call isolation, partial failures, course recovery, cancellation and atomic library persistence. `npm run test:smoke` launches Electron with isolated temporary app data and synthetic model responses to exercise PDF input, all six tabs, the panel, same-window lecture pages, search/delete, local ledger averages, light/dark typography and restart persistence. It makes no real inference calls. `npm run package` creates an unsigned app for the current operating system under `releases/0.2.1/`. Distribution still needs platform signing/notarization and licence review.
 
 ## Storage and boundaries
 
@@ -52,10 +52,10 @@ Live expiry/refresh, revoked consent, sign-out, and exhausted-allowance scenario
 The build reads `../artifact/index.html` directly for its markup and stylesheet. It retains the oxblood header, AIRSHIP branding, Newsreader/IBM Plex Sans typography, responsive light/dark themes, sample report, scoring explanations and all six navigation tabs: Analyse, How it works, The agents, Scoring, My library and Ledger. Fonts and PDF extraction assets are bundled for offline use. `src/prompts.mjs` preserves the original reader, editor, reviewer, planner and lecturer briefs; each request also receives an instruction to treat paper/context text as data.
 
 - Three blind readers (student, early faculty, field expert), the editor and the reviewer run independently and concurrently. Progress appears as each role finishes. Valid results survive other roles failing; missing scores display as unavailable and are excluded from averages.
-- Each audience opens its own background-course window, tied to that specific paper. The original planner chooses 3–5 prerequisites; one lecturer per topic writes the requested 300–450-word explanation. Text streams into the page. Completed lessons are saved as they arrive; interrupted courses retry only unfinished topics.
+- Each audience opens a background-course page in the same window, tied to that specific paper. The report ends with a Prepare Lectures section containing Student, Early faculty and Field expert buttons; the existing audience links work too. Back to report returns to the same paper so another audience can be selected. The original planner chooses 3–5 prerequisites; one lecturer per topic writes the requested 300–450-word explanation. Text streams into the page. Completed lessons are saved as they arrive; interrupted courses retry only unfinished topics.
 - The local library supports search, reopening reports, copying summaries and confirmed deletion. Older student-only reports remain readable without rewriting their original files; their missing roles are marked unavailable. Rerun those papers to add the full panel and an excerpt for lectures.
 - The Ledger tab shows local counts, audience averages, gaps, recent titles and fields. It does not connect to Claude’s database or publish paper information. The title checkbox controls only visibility in this local ledger. A shared cross-user ledger and cloud library sync would require a separately hosted service.
-- Platform-specific text now describes ChatGPT sign-in, local persistence and desktop windows. The original Claude “Install as app” instructions are replaced because this is already the standalone app. A compact subscription section provides account and model selection.
+- Platform-specific text now describes ChatGPT sign-in, local persistence and in-app pages. The original Claude “Install as app” instructions are replaced because this is already the standalone app. A compact subscription section provides account and model selection.
 
 The 0.2.0 full panel and course workflows have passed deterministic unit and Electron integration tests, including partial failure, cancellation and restart. Live validation now also covers the full five-agent panel and student background course using a real ChatGPT subscription; faculty and expert courses have not yet been run live.
 

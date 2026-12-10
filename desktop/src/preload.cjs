@@ -13,7 +13,6 @@ const methods = [
   "copy",
   "analyse",
   "lecture",
-  "openPrimer",
   "lab",
   "cancel",
 ];

@@ -1,6 +1,6 @@
 {
   "name": "legible-desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "main": "dist/main.cjs",
@@ -8,7 +8,7 @@
     "build": "node build.mjs",
     "start": "npm run build && electron .",
     "test": "node --test test/*.test.mjs",
-    "package": "npm run build && electron-packager . Legible --out=releases/0.2.0 --overwrite --ignore='^/(src|test|vendor|releases|review)(/|$)'",
+    "package": "npm run build && electron-packager . Legible --out=releases/0.2.1 --overwrite --ignore='^/(src|test|vendor|releases|review)(/|$)'",
     "test:smoke": "npm run build && node test/smoke.mjs"
   },
   "dependencies": {

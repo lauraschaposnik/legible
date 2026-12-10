@@ -261,7 +261,7 @@ function render(c) {
     .join("");
   $("ladder").innerHTML = AUD.map(
     (a, i) =>
-      `<div class="rung"><a href="${primerHref(a.k)}" target="_blank" rel="noopener" data-k="${a.k}">${a.n}<small>${a.d}</small></a><div class="bar"><i style="width:${typeof rs[i] === "number" ? rs[i] : 0}%"></i></div><b>${rs[i]}</b></div>`,
+      `<div class="rung"><a href="${primerHref(a.k)}" data-k="${a.k}">${a.n}<small>${a.d}</small></a><div class="bar"><i style="width:${typeof rs[i] === "number" ? rs[i] : 0}%"></i></div><b>${rs[i]}</b></div>`,
   ).join("");
   const r = c.rev,
     e = c.ed,
@@ -372,7 +372,15 @@ function md(s) {
     })
     .join("");
 }
+let viewVersion = 0,
+  primerReportId = "sample";
+function openPrimer(id, audience) {
+  location.hash = "primer-" + audience + "?paper=" + encodeURIComponent(id);
+}
 async function showPrimer(k, id) {
+  const version = ++viewVersion;
+  primerReportId = id || current?.id || "sample";
+  scrollTo(0, 0);
   const a = AUD.find((a) => a.k === k);
   if (!a) return showMain();
   primerKey = (id || current?.id || "") + ":" + k;
@@ -382,7 +390,10 @@ async function showPrimer(k, id) {
     "Background for the " + a.n.toLowerCase() + " reader";
   $("pBody").innerHTML = "";
   $("pMsg").textContent = "";
+  $("pSub").textContent = "Loading paper…";
+  $("pGo").hidden = true;
   await libLoad();
+  if (version !== viewVersion) return;
   const c = id ? lib.map(parse).find((c) => c.id === id) : current;
   if (!c || c.isSample) {
     $("pSub").textContent =
@@ -390,6 +401,7 @@ async function showPrimer(k, id) {
     $("pGo").hidden = true;
     return;
   }
+  current = c;
   primerKey = c.id + ":" + k;
   $("pGo").hidden = false;
   $("pSub").textContent =
@@ -429,10 +441,12 @@ async function lecture(c, a) {
   } catch (e) {
     message = e.message + " Completed lessons are saved.";
   } finally {
-    await showPrimer(a.k, c.id).catch((e) => {
-      message = e.message;
-    });
-    $("pMsg").textContent = message;
+    if (primerKey === c.id + ":" + a.k) {
+      await showPrimer(a.k, c.id).catch((e) => {
+        message = e.message;
+      });
+      if (primerKey === c.id + ":" + a.k) $("pMsg").textContent = message;
+    }
     account.setWorking(false);
   }
 }
@@ -445,6 +459,7 @@ const VIEWS = [
   "ledger",
 ];
 function showMain(v) {
+  viewVersion++;
   primerKey = "";
   v = VIEWS.includes(v) ? v : "analyse";
   $("primer").classList.add("hidden");
@@ -458,12 +473,31 @@ function showMain(v) {
 }
 $("back").onclick = (e) => {
   e.preventDefault();
-  location.hash = "analyse";
+  location.hash = "report?paper=" + encodeURIComponent(primerReportId);
 };
+async function showSavedReport(id) {
+  const version = ++viewVersion;
+  await libLoad();
+  if (version !== viewVersion) return;
+  current = id === "sample" ? SAMPLE : lib.map(parse).find((c) => c.id === id);
+  showMain("analyse");
+  if (current) {
+    render(current);
+    $("report").scrollIntoView();
+  } else {
+    $("msg").textContent = "This report is no longer in your library.";
+  }
+}
 function route() {
   const h = location.hash.slice(1),
     m = h.match(/^primer-(student|faculty|expert)(?:\?paper=(.*))?$/);
-  if (m) {
+  if (h.startsWith("report?paper=")) {
+    showSavedReport(decodeURIComponent(h.slice("report?paper=".length))).catch(
+      (e) => {
+        $("msg").textContent = e.message;
+      },
+    );
+  } else if (m) {
     document
       .querySelectorAll("[data-nav]")
       .forEach((a) => a.classList.remove("on"));
@@ -532,7 +566,7 @@ function libRender() {
         : ""
     }</p>
     <div class="row"><button data-act="open">Open report</button><button class="ghost" data-act="copy">Copy summary</button><button class="ghost" data-act="del">Delete</button></div>
-    <p class="note" style="margin:8px 0 0">Background: ${AUD.map((a) => `<a class="bg" data-act="primer" data-k="${a.k}" href="${primerHref(a.k)}" target="_blank" rel="noopener">${a.n}</a>`).join(" · ")}</p></div>`,
+    <p class="note" style="margin:8px 0 0">Background: ${AUD.map((a) => `<a class="bg" data-act="primer" data-k="${a.k}" href="${primerHref(a.k)}" >${a.n}</a>`).join(" · ")}</p></div>`,
     )
     .join("");
 }
@@ -547,9 +581,7 @@ $("lib").addEventListener("click", async (ev) => {
   const act = b.dataset.act;
   if (act === "primer") {
     ev.preventDefault();
-    api.openPrimer({ id: c.id, audience: b.dataset.k }).catch((error) => {
-      $("libNote").textContent = error.message;
-    });
+    openPrimer(c.id, b.dataset.k);
     return;
   }
   if (act === "open") {
@@ -637,14 +669,10 @@ $("agentCards").innerHTML = BRIEFS.map(
 ).join("");
 window.addEventListener("hashchange", route);
 document.addEventListener("click", (e) => {
-  const l = e.target.closest(".rung a[data-k]");
+  const l = e.target.closest(".rung a[data-k], [data-lecture]");
   if (l) {
     e.preventDefault();
-    api
-      .openPrimer({ id: current?.id || "sample", audience: l.dataset.k })
-      .catch((error) => {
-        $("msg").textContent = error.message;
-      });
+    openPrimer(current?.id || "sample", l.dataset.lecture || l.dataset.k);
   }
   const external = e.target.closest('a[href="https://airship-lab.github.io/"]');
   if (external) {
@@ -751,7 +779,11 @@ const SAMPLE = {
 if (!location.hash.startsWith("#primer-")) render(SAMPLE);
 libLoad()
   .then(() => {
-    if (!location.hash.startsWith("#primer-") && lib.length) {
+    if (
+      !location.hash.startsWith("#primer-") &&
+      !location.hash.startsWith("#report?") &&
+      lib.length
+    ) {
       current = parse(lib[0]);
       render(current);
     }
