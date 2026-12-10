@@ -43,6 +43,8 @@ On 10 December 2026, the packaged macOS app completed browser sign-in with user 
 
 The first model-list request after restart returned an invalid response. Reloading the interface recovered the model list and enabled assessments without another sign-in. The cause of that transient response was not established.
 
+On 10 December 2026, Legible 0.2.0 also passed a full live test using the existing saved connection and GPT-6.2-Sol. A 4,158-character synthetic paper about periodic diffusion produced all five validated reports without failures: student 98, early faculty 99, expert 100, writing 80, and science 55. The reviewer rejected it as a research submission because it was explicitly a textbook teaching example with no novel contribution. The student course planner selected five topics; all five lectures streamed successfully and were saved, with lengths of 315–395 words and the requested learning-reference endings. A full restart preserved the active subscription connection, and the complete report and all five saved lecture texts matched their pre-restart values exactly. The report and cached lectures reopened through the interface without generating them again.
+
 Live expiry/refresh, revoked consent, sign-out, and exhausted-allowance scenarios remain unverified with real accounts. Synthetic tests cover those protocol paths where described by the test suite. This successful connection does not establish eligibility for every user or workspace.
 
 ## Original artifact parity
@@ -55,7 +57,7 @@ The build reads `../artifact/index.html` directly for its markup and stylesheet.
 - The Ledger tab shows local counts, audience averages, gaps, recent titles and fields. It does not connect to Claude’s database or publish paper information. The title checkbox controls only visibility in this local ledger. A shared cross-user ledger and cloud library sync would require a separately hosted service.
 - Platform-specific text now describes ChatGPT sign-in, local persistence and desktop windows. The original Claude “Install as app” instructions are replaced because this is already the standalone app. A compact subscription section provides account and model selection.
 
-The 0.2.0 full panel and course workflows have passed deterministic unit and Electron integration tests, including partial failure, cancellation and restart. The earlier live subscription test above verified the independent connection and one student assessment; the expanded panel and lectures have not yet been retested against a real account.
+The 0.2.0 full panel and course workflows have passed deterministic unit and Electron integration tests, including partial failure, cancellation and restart. Live validation now also covers the full five-agent panel and student background course using a real ChatGPT subscription; faculty and expert courses have not yet been run live.
 
 ## Remaining release work
 
