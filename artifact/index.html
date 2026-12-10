@@ -7,7 +7,7 @@
 <link rel="artifact-thumbnail" href="thumb.png">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <meta property="og:description" content="Upload a paper; blind reader agents (student, early faculty, field expert), an editor and a reviewer tell you who can actually follow it.">
-<meta name="claude:search" content="A paper readability evaluator. Upload a research paper as PDF or text and a pipeline of Claude agents reviews it (an AIRSHIP Lab initiative): a peer reviewer judges the science, an editor judges the writing, and three blind readers (student, early faculty, field expert) score how understandable it is. Clicking an audience opens a primer where lecturer agents teach the background that reader needs. Shared counters show how many papers have been analysed.">
+<meta name="claude:search" content="A paper readability evaluator. Upload a research paper as PDF or text and a pipeline of Claude agents reviews it (an AIRSHIP Lab initiative): a peer reviewer judges the science, an editor judges the writing, and three blind readers (student, early faculty, field expert) score how understandable it is. Clicking an audience opens a primer where lecturer agents teach the background that reader needs. Shared counters show how many papers have been analysed. Each saved paper can be downloaded as a PDF report.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -531,8 +531,99 @@ function libRender(){
     <p class="note" style="margin:0">${esc([c.rev?.field, c.rev?.subfield].filter(Boolean).join(" · "))}${c.rev?.field ? " · " : ""}${esc(new Date(e.savedAt).toLocaleDateString())}</p>
     <div class="mini">${AUD.map((a, i) => `<div><b>${num(c.readers?.[i]?.score)}</b>${esc(a.n)}</div>`).join("")}</div>
     <p class="note" style="margin:0">Writing ${num(c.ed?.readability)} · Science ${num(c.rev?.science_score)}${c.primers ? " · lectures for " + Object.keys(c.primers).map(k => AUD.find(a => a.k === k)?.n.toLowerCase()).filter(Boolean).join(", ") : ""}</p>
-    <div class="row"><button data-act="open">Open report</button><button class="ghost" data-act="copy">Copy summary</button><button class="ghost" data-act="del">Delete</button></div>
+    <div class="row"><button data-act="open">Open report</button><button class="ghost" data-act="pdf">Download PDF</button><button class="ghost" data-act="copy">Copy summary</button><button class="ghost" data-act="del">Delete</button></div>
     <p class="note" style="margin:8px 0 0">Background: ${AUD.map(a => `<a class="bg" data-act="primer" data-k="${a.k}" href="${primerHref(a.k)}" target="_blank" rel="noopener">${a.n}</a>`).join(" · ")}</p></div>`).join("");
+}
+// ---------- PDF of a whole analysis ----------
+const JSPDF_URL = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+let jspdfP = null;
+function loadJsPDF(){
+  if (window.jspdf) return Promise.resolve(window.jspdf);
+  return jspdfP = jspdfP || new Promise((ok, no) => { const s = document.createElement("script"); s.src = JSPDF_URL;
+    s.onload = () => ok(window.jspdf); s.onerror = () => { jspdfP = null; no(new Error("Could not load the PDF maker.")); }; document.head.appendChild(s); });
+}
+const GREEK = "αalpha βbeta γgamma δdelta εepsilon ζzeta ηeta θtheta ιiota κkappa λlambda μmu νnu ξxi πpi ρrho σsigma τtau υupsilon φphi χchi ψpsi ωomega ΓGamma ΔDelta ΘTheta ΛLambda ΞXi ΠPi ΣSigma ΦPhi ΨPsi ΩOmega";
+const SYM = { "≤":"<=", "≥":">=", "≠":"!=", "→":"->", "←":"<-", "↔":"<->", "⇒":"=>", "⇔":"<=>", "∈":" in ", "∉":" not in ", "∞":"infinity", "≈":"~", "≅":"~=", "≡":"==", "√":"sqrt", "∑":"sum", "∏":"prod", "∫":"integral", "∂":"d", "∇":"grad", "⊂":" subset ", "⊆":" subseteq ", "∪":" union ", "∩":" intersect ", "∅":"empty set", "∀":"for all ", "∃":"there exists ", "¬":"not ", "∧":" and ", "∨":" or ", "⊗":"(x)", "⊕":"(+)", "·":"·", "−":"-", "∗":"*", "′":"'", "″":"''", "ℝ":"R", "ℤ":"Z", "ℕ":"N", "ℚ":"Q", "ℂ":"C", "‖":"||", "⟨":"<", "⟩":">", " ":" " };
+GREEK.split(" ").forEach(w => SYM[w[0]] = w.slice(1));
+const WINANSI = "–—‘’‚“”„…•€™†‡‰ŠšŒœŽžŸƒˆ˜";
+const pdfText = s => String(s ?? "").normalize("NFC").replace(/./gsu, ch => SYM[ch] ?? (ch.charCodeAt(0) < 256 || WINANSI.includes(ch) ? ch : "?"));
+async function reportPdf(c){
+  const { jsPDF } = await loadJsPDF();
+  const doc = new jsPDF({ unit: "pt", format: "a4" }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 56, TW = W - 2 * M;
+  const OX = [122, 26, 44], INK = [34, 20, 24], MUTE = [107, 90, 94];
+  let y = M;
+  const room = h => { if (y + h > H - M) { doc.addPage(); y = M; } };
+  const put = (txt, { size = 10.5, font = "helvetica", style = "normal", color = INK, gap = 4, indent = 0 } = {}) => {
+    txt = pdfText(txt).trim(); if (!txt) return;
+    doc.setFont(font, style); doc.setFontSize(size); doc.setTextColor(...color);
+    const lh = size * 1.38;
+    for (const line of doc.splitTextToSize(txt, TW - indent)) { room(lh); doc.text(line, M + indent, y + size); y += lh; }
+    y += gap;
+  };
+  const h1 = t => { room(60); put(t, { size: 20, font: "times", style: "bold", gap: 6 }); };
+  const h2 = t => { y += 10; room(50); put(t, { size: 14, font: "times", style: "bold", color: OX, gap: 4 });
+    doc.setDrawColor(...OX); doc.setLineWidth(0.6); doc.line(M, y - 2, W - M, y - 2); y += 6; };
+  const h3 = t => { y += 4; room(40); put(t, { size: 11.5, style: "bold", gap: 2 }); };
+  const kv = (k, v) => { if (v == null || v === "" || (Array.isArray(v) && !v.length)) return; put(`${k}: ${Array.isArray(v) ? v.join("; ") : v}`, { gap: 3 }); };
+  const bullets = xs => (xs || []).forEach(x => put("•  " + x, { indent: 10, gap: 2 }));
+  const r = c.rev || {}, e = c.ed || {};
+
+  put("LEGIBLE · AN AIRSHIP LAB INITIATIVE", { size: 8.5, style: "bold", color: OX, gap: 6 });
+  h1(c.title || "Untitled paper");
+  put([r.field, r.subfield, c.date].filter(Boolean).join(" · "), { size: 9.5, color: MUTE, gap: 10 });
+
+  h2("Who can read it");
+  AUD.forEach((a, i) => put(`${a.n}: ${num(c.readers?.[i]?.score)} / 100`, { size: 12, style: "bold", gap: 2 }));
+  put(`Writing quality (editor): ${e.readability == null ? "–" : num(e.readability)} / 100     Science (reviewer): ${r.science_score == null ? "–" : num(r.science_score)} / 100`, { color: MUTE, gap: 4 });
+
+  h2("The blind readers");
+  AUD.forEach((a, i) => { const x = c.readers?.[i] || {};
+    h3(`${a.n} reader · ${num(x.score)} / 100`);
+    put(a.d, { size: 9, color: MUTE, gap: 3 });
+    kv("Takeaway", x.takeaway); kv("Could follow", x.followed);
+    kv("Lost at", x.lost_section ? `Section ${x.lost_section}${x.sections ? " of " + x.sections : ""}${x.lost_name ? " (" + x.lost_name + ")" : ""}. ${x.lost_at || ""}` : (x.lost_at || "Never lost the thread."));
+    kv("Background they were missing", x.missing);
+    if (x.minutes) kv("Time to read properly", `about ${Math.round(x.minutes)} minutes`);
+  });
+
+  h2("Editor: how well it is written");
+  if (e.readability == null) put("No editor's report for this paper.", { color: MUTE });
+  else {
+    put(`Writing ${num(e.readability)} / 100 · "From the Book" elegance ${e.elegance ?? "–"}/10 · Human voice ${e.human ?? "–"}/10 · Structure ${e.structure ?? "–"}/10 · Clarity ${e.clarity ?? "–"}/10 · Definitions ${e.definitions ?? "–"}/10`, { size: 9.5, color: MUTE });
+    put(e.summary); kv("Best put", e.best); kv("Most hidden", e.worst);
+    if ((e.issues || []).length) { h3("Fixes worth making"); e.issues.forEach(x => put(`•  ${x.where}: ${x.problem} Fix: ${x.fix}`, { indent: 10, gap: 3 })); }
+    kv("Heavy or undefined terms", e.jargon);
+  }
+
+  h2("Reviewer: does the science hold up");
+  if (r.science_score == null) put("No reviewer's report for this paper.", { color: MUTE });
+  else {
+    put(`Science ${num(r.science_score)} / 100 · Verdict: ${r.verdict || "–"} · Soundness ${r.soundness ?? "–"}/10 · Evidence ${r.evidence ?? "–"}/10 · Novelty ${r.novelty ?? "–"}/10`, { size: 9.5, color: MUTE });
+    put(r.summary);
+    if ((r.strengths || []).length) { h3("Strengths"); bullets(r.strengths); }
+    if ((r.concerns || []).length) { h3("Concerns"); bullets(r.concerns); }
+  }
+
+  const pr = c.primers || {};
+  AUD.filter(a => (pr[a.k] || []).length).forEach(a => {
+    h2(`Background lectures for the ${a.n.toLowerCase()} reader`);
+    pr[a.k].forEach((l, j) => {
+      h3(`${j + 1}. ${l.title}`); put(l.why, { size: 9.5, color: MUTE });
+      String(l.text || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1").split(/\n{2,}/).forEach(b =>
+        b.split(/\n/).forEach(ln => /^\s*[-*] /.test(ln) ? put("•  " + ln.replace(/^\s*[-*] /, ""), { indent: 10, gap: 2 }) : put(ln.replace(/^#+ /, ""), { gap: 2 })) || (y += 4));
+    });
+  });
+
+  const n = doc.getNumberOfPages();
+  for (let p = 1; p <= n; p++) { doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MUTE);
+    doc.text(pdfText(`Legible · ${c.title || ""}`).slice(0, 90), M, H - 28); doc.text(`${p} / ${n}`, W - M, H - 28, { align: "right" }); }
+  return doc.output("arraybuffer");
+}
+const pdfName = c => "Legible - " + (pdfText(c.title || "analysis").replace(/[^\w .,()'&+-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "analysis") + ".pdf";
+async function savePdf(name, buf){
+  const d = await claude.use("downloads");
+  if (!d) throw Object.assign(new Error("Saving files isn't available here."), { code: "unavailable" });
+  await d.save({ filename: name, data: buf });
 }
 $("libQ").oninput = libRender;
 $("lib").addEventListener("click", async ev => {
@@ -541,6 +632,12 @@ $("lib").addEventListener("click", async ev => {
   const act = b.dataset.act;
   if (act === "primer") { current = c; store.set("legible:latest", c); if (!ART_URL) { ev.preventDefault(); location.hash = "primer-" + b.dataset.k; } return; }
   if (act === "open") { current = c; store.set("legible:latest", c); render(c); location.hash = "analyse"; setTimeout(() => $("report").scrollIntoView({behavior: "smooth"}), 50); }
+  if (act === "pdf") {
+    if (b.disabled) return; b.disabled = true; b.textContent = "Making PDF…";
+    try { await savePdf(pdfName(c), await reportPdf(c)); b.textContent = "PDF saved"; }
+    catch (x) { console.warn(x); b.textContent = x?.code === "declined" ? "Download PDF" : "PDF failed, try again"; }
+    setTimeout(() => { b.textContent = "Download PDF"; b.disabled = false; }, 2200);
+  }
   if (act === "copy") {
     const t = [c.title, [c.rev?.field, c.rev?.subfield].filter(Boolean).join(", "), "",
       ...AUD.map((a, i) => { const r = c.readers?.[i] || {}; return `${a.n}: ${num(r.score)}/100` + (r.lost_section ? `, lost at section ${r.lost_section}${r.sections ? " of " + r.sections : ""}${r.lost_name ? " (" + r.lost_name + ")" : ""}` : ", never lost the thread"); }),

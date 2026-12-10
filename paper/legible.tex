@@ -1,0 +1,284 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{authblk}
+
+\definecolor{oxblood}{HTML}{7C1A2C}
+\lstset{basicstyle=\footnotesize\ttfamily,breaklines=true,columns=fullflexible,frame=single,
+  rulecolor=\color{black!25},xleftmargin=4pt,xrightmargin=4pt,showstringspaces=false}
+
+\newcommand{\legible}{\textsc{Legible}}
+\newcommand{\todo}[1]{\textcolor{oxblood}{[\textbf{TODO:} #1]}}
+
+\title{\legible: Audience-Stratified Readability Assessment of Research Papers with Blind Reader Agents}
+
+\author[1,2,3]{Laura P.~Schaposnik}
+\author[2,4,5]{James Unwin}
+\affil[1]{Department of Mathematics, Statistics, and Computer Science, University of Illinois Chicago, USA}
+\affil[2]{AIRSHIP Lab, University of Illinois Chicago, USA}
+\affil[3]{AI+Math Initiative, Equitech Futures}
+\affil[4]{Department of Physics, University of Illinois Chicago, USA}
+\affil[5]{Department of Physics, University of Oxford, UK}
+\date{December 2026 \\ \small\textit{Draft for internal circulation}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Tools that assess scientific writing with large language models (LLMs) mostly ask one of three questions: whether a text was machine-generated, whether its science is sound, or how it scores on a surface readability formula. None of these answers the question an author most often has before submission: \emph{who can actually follow this paper, and where do they get lost?} We present \legible{}, an open-source system that answers it with a pipeline of independent LLM agents. Three \emph{blind reader} agents, instantiated at different career stages (a student, an early-career academic in an adjacent subfield, and a field expert), read the paper with no access to one another or to any other agent's output. Each returns a comprehension score, its own one-sentence account of the main result, the numbered section at which it first lost the thread, and the background it lacked. In parallel, an \emph{editor} agent judges the quality of the exposition against an explicit standard (economy and inevitability of argument in the sense of Erd\H{o}s's ``proofs from The Book'', and a human, motivating voice), and a \emph{reviewer} agent judges the science. On demand, a \emph{course planner} and a set of \emph{lecturer} agents turn a chosen reader's gaps into short lessons on the prerequisites the paper assumes, without re-explaining the paper itself. We describe the design principles, the agent contracts, two deployments (a Claude artifact that runs on each visitor's own account, and a static website that is free to use, with every agent run on the owner's key behind fixed prompts and daily spending caps), a minimal public counter that stores no paper data, and a per-paper cost model. We also set out the evaluation needed to validate simulated readers against human ones; this paper reports the system and that protocol, not empirical results.
+\end{abstract}
+
+\section{Introduction}
+
+Scientific papers are written by experts, reviewed by experts, and increasingly read by everyone else: students entering a field, researchers from adjacent areas, and colleagues trying to use a result rather than extend it. There is evidence that the readability of scientific prose, as measured by classical formulas, has declined over the last century~\citep{plaven2017}, and the ``curse of knowledge''~\citep{camerer1989,pinker2014} makes it hard for authors to see their own text as a newcomer would. An author can ask a colleague to read a draft, but colleagues are few, share the author's background, and rarely say precisely where they stopped understanding.
+
+At the same time, LLMs have become part of how scientific text is produced and assessed. A large body of work studies whether LLMs can review papers~\citep{liu2023reviewergpt,liang2024feedback,darcy2024marg,lu2024aiscientist}, and public tools such as SnapJudge~\citep{snapjudge} estimate whether text was machine-generated, a question whose relevance has grown with LLM use in scientific writing~\citep{liang2024mapping,mitchell2023detectgpt}. These tools judge the \emph{text} (who wrote it) or the \emph{science} (whether it is right). They do not stratify by \emph{audience}.
+
+\legible{} is built around that missing axis. Its main output is a short ladder of comprehension scores, one per reader stage, together with the section of the paper at which each reader first lost the thread. The gap between the expert and the student score summarises how much of the paper is written for insiders. The editor's and reviewer's assessments are reported, but as supporting evidence rather than as the headline.
+
+\paragraph{Contributions.}
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item An \textbf{audience-stratified} formulation of readability assessment, in which simulated readers at distinct career stages report comprehension, a localised failure point (``Section $k$ of $n$''), and missing prerequisites (\S\ref{sec:design}).
+  \item A \textbf{blind multi-agent pipeline} that separates comprehension, exposition quality and scientific soundness into independent agents with structured outputs, so that no judgement anchors another (\S\ref{sec:arch}).
+  \item An explicit \textbf{editorial standard} for exposition, operationalising Erd\H{o}s's ``proofs from The Book''~\citep{aigner2018} together with a human, motivating voice (\S\ref{sec:editor}).
+  \item A \textbf{prerequisite-lecture} mechanism that converts a reader's gaps into lessons on the background the paper assumes, rather than a summary of the paper (\S\ref{sec:lectures}).
+  \item Two \textbf{deployments} with different cost-bearing models, a minimal public counter, and a cost model (\S\ref{sec:impl}); and an \textbf{evaluation protocol} for validating simulated readers (\S\ref{sec:eval}).
+\end{enumerate}
+The software is open source.\footnote{\url{https://github.com/lauraschaposnik/legible}; live at \url{https://lauraschaposnik.com/legible/}.}
+
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Readability formulas.} Classical measures such as Flesch Reading Ease~\citep{flesch1948} and the Flesch--Kincaid grade level~\citep{kincaid1975} score sentence and word length. They are audience-independent and blind to the main source of difficulty in research papers: unstated background, undefined notation, and arguments that assume a literature. \legible{} complements rather than replaces them.
+
+\paragraph{LLMs as reviewers and judges.} LLM-as-a-judge methods~\citep{zheng2023judging} underlie a growing literature on automated peer review. \citet{liang2024feedback} compare GPT-4 feedback with human reviews at scale; \citet{liu2023reviewergpt} probe LLM reviewing on controlled tasks; MARG~\citep{darcy2024marg} distributes review across multiple agents to handle long papers; and the AI Scientist~\citep{lu2024aiscientist} includes an automated reviewer in a research loop. These systems target the scientific merit of a paper. \legible{} keeps a reviewer agent but deliberately places it last, and focuses instead on comprehension by audience.
+
+\paragraph{Simulating people with LLMs.} LLMs conditioned on demographic or role descriptions can approximate the response distributions of human subgroups~\citep{argyle2023}, and generative agents can sustain believable role behaviour~\citep{park2023generative}. Our reader agents are a narrow instance of this idea: the role is a career stage, and the behaviour elicited is an honest report of comprehension. Whether such reports track real readers is the central validity question (\S\ref{sec:eval}).
+
+\paragraph{Multi-agent pipelines.} Multi-agent debate improves factuality by letting agents critique one another~\citep{du2024debate}. \legible{} takes the opposite design choice for its readers: they are kept \emph{blind} to each other, because the quantity of interest is the spread of independent judgements, not a consensus.
+
+\paragraph{AI-text detection.} Detectors such as DetectGPT~\citep{mitchell2023detectgpt} and the public SnapJudge service~\citep{snapjudge} ask whether text was machine-written. \legible{}'s interface borrows SnapJudge's public, low-friction design (paste or drop a paper, see a running count of submissions), but its question is different and independent of authorship.
+
+\section{Design principles}
+\label{sec:design}
+
+\begin{description}[leftmargin=0pt,itemsep=3pt]
+  \item[P1. Audience first.] Readability is a relation between a text and a reader. The primary output is therefore a vector of comprehension scores indexed by reader stage, not a single number.
+  \item[P2. Independence.] Each agent sees only the paper and its own brief. Readers never see the editor's or reviewer's report, or each other's, so that a confident expert cannot anchor a student, and a harsh reviewer cannot colour comprehension.
+  \item[P3. Separation of concerns.] Comprehension (readers), exposition (editor) and correctness (reviewer) are distinct judgements with distinct agents and outputs. A paper may be correct and unreadable, or readable and wrong.
+  \item[P4. Localisation.] A score without a location is hard to act on. Each reader reports the first top-level section, by the paper's own numbering, at which it lost the thread, together with the total number of sections.
+  \item[P5. Prerequisites, not paraphrase.] Help for a reader should teach what the paper \emph{assumes}, not retell what it \emph{says}. Lecturer agents are explicitly forbidden from summarising the paper's contribution.
+  \item[P6. Proportionate cost.] Cheap, numerous judgements (readers) run on a small model; scarce, expert judgements (editor, reviewer, lectures) run on a large one.
+\end{description}
+
+\section{System architecture}
+\label{sec:arch}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small, node distance=6mm and 9mm,
+  box/.style={draw=black!60, rounded corners=2pt, align=center, minimum height=9mm, inner sep=4pt, fill=white},
+  agent/.style={box, draw=oxblood, line width=0.6pt},
+  arr/.style={-{Stealth[length=2.2mm]}, draw=black!70}]
+  \node[box] (paper) {Paper\\[-1pt]\scriptsize PDF / text / \LaTeX};
+  \node[box, right=of paper] (ext) {Text extraction\\[-1pt]\scriptsize in browser, $\le$60k chars};
+  \node[agent, right=14mm of ext, yshift=16mm] (r1) {Student reader};
+  \node[agent, below=2mm of r1] (r2) {Early-faculty reader};
+  \node[agent, below=2mm of r2] (r3) {Field-expert reader};
+  \node[agent, below=4mm of r3] (ed) {Editor};
+  \node[agent, below=2mm of ed] (rev) {Reviewer};
+  \begin{scope}[on background layer]
+    \node[draw=oxblood!50, dashed, rounded corners, fit=(r1)(r2)(r3), inner sep=3pt, label={[font=\scriptsize,text=oxblood]above:blind, small model}] {};
+    \node[draw=black!40, dashed, rounded corners, fit=(ed)(rev), inner sep=3pt, label={[font=\scriptsize,text=black!60]below:large model}] {};
+  \end{scope}
+  \node[box, right=14mm of r3, yshift=4mm] (rep) {Report\\[-1pt]\scriptsize ladder, gap, ``Section $k$ of $n$''};
+  \node[agent, below=10mm of rep] (plan) {Course planner};
+  \node[agent, below=3mm of plan] (lec) {Lecturers $\times$3--5};
+  \draw[arr] (paper) -- (ext);
+  \foreach \n in {r1,r2,r3,ed,rev} \draw[arr] (ext.east) -- (\n.west);
+  \foreach \n in {r1,r2,r3,ed,rev} \draw[arr] (\n.east) -- (rep.west);
+  \draw[arr] (rep) -- node[right,font=\scriptsize,align=left]{click an\\audience} (plan);
+  \draw[arr] (plan) -- (lec);
+\end{tikzpicture}
+\caption{The \legible{} pipeline. Five agents run concurrently and independently on the extracted text; the page, not an agent, assembles the report. Lectures are generated only when a user selects an audience.}
+\label{fig:pipeline}
+\end{figure}
+
+Figure~\ref{fig:pipeline} shows the pipeline. Every agent is a single, memoryless model call with a fixed brief, the paper text appended, and a JSON schema that constrains its output (structured outputs). There is no tool use and no agent-to-agent communication; orchestration is ordinary client code. Table~\ref{tab:agents} summarises the agent contracts; the full briefs are in Appendix~\ref{app:prompts}.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}l l X X@{}}
+\toprule
+Agent & Model tier & Sees & Returns \\
+\midrule
+Reader $\times 3$ & small & paper only & comprehension $s\in[0,100]$; one-sentence takeaway; what it followed; section count $n$; first lost section $k$ ($0$ if never), its heading and the reason; up to eight missing concepts; estimated reading time \\
+Editor & large & paper only & overall writing quality $w\in[0,100]$; elegance, human voice, structure, clarity, definitions (each $0$--$10$); best-put and most-obscured passages; up to five located fixes; undefined jargon \\
+Reviewer & large & paper only & title, field, subfield; two-sentence summary; soundness, evidence, novelty ($0$--$10$); science score $[0,100]$; verdict; strengths; concerns \\
+Course planner & small & one reader's gaps, the editor's jargon list, the paper's opening & 3--5 ordered prerequisite topics, each with where the paper relies on it \\
+Lecturer $\times$ topic & large & topic, reason, reader stage, paper title and field & a 300--450 word lesson with a worked example, notation, ``where you'll meet it'', and one classic source \\
+\bottomrule
+\end{tabularx}
+\caption{Agent contracts. In the current implementation the small model is Claude Haiku 5.5 and the large model is Claude Opus 5.5~\citep{anthropicmodels}.}
+\label{tab:agents}
+\end{table}
+
+\subsection{Blind readers}
+Each reader is instantiated with a short description of its stage:
+\begin{itemize}[itemsep=1pt]
+  \item \textbf{Student}: between a final-year undergraduate and a first-year PhD student in the paper's broad discipline, with core courses and some graduate material, having read a handful of papers, none in the subfield.
+  \item \textbf{Early faculty}: an assistant professor in an adjacent subfield, fluent in the discipline's general methods but not in this literature.
+  \item \textbf{Field expert}: a senior researcher in exactly this area, familiar with its literature, notation and standard results.
+\end{itemize}
+The brief instructs the reader to read ``cold'', to be honest about what it did not follow, and not to overstate what someone at its stage would understand. Before reporting, the reader identifies the paper's top-level sections using the paper's own numbering, which makes the reported failure point comparable across readers.
+
+\paragraph{Derived quantities.} For a paper with reader scores $s_{\mathrm{stu}}, s_{\mathrm{fac}}, s_{\mathrm{exp}}$, the report shows the ladder $(s_{\mathrm{stu}}, s_{\mathrm{fac}}, s_{\mathrm{exp}})$ and the \emph{insider gap}
+\[
+  g = s_{\mathrm{exp}} - s_{\mathrm{stu}},
+\]
+which is large when a paper is accessible only to specialists. The first lost section $k$ of each reader, read against the total $n$, shows whether a paper loses newcomers in its introduction (a framing problem) or only in its technical core (often acceptable).
+
+\subsection{The editor and the ``Book'' standard}
+\label{sec:editor}
+Generic writing feedback tends towards surface edits. We instead give the editor an explicit, demanding standard drawn from mathematics: Erd\H{o}s's notion of proofs ``from The Book''~\citep{aigner2018}, the most natural and economical route to a result, which feels inevitable once seen. We pair it with a second criterion, a \emph{human} voice: motivation before formalism, intuition and examples, saying why each step is there, and sounding like a person explaining an idea to another person. The editor scores these two criteria together with structure, sentence clarity, and definitions-before-use, and must quote the passage that is most beautifully put and the one that most hides its idea, each located by section. The overall writing score $w$ is the editor's holistic judgement, not a formula over the sub-scores.
+
+\subsection{The reviewer}
+The reviewer judges only the science (soundness, evidence and novelty) and returns a verdict on the usual journal scale. It is included so that readability is never mistaken for merit, and it is shown last in the report (principle P3).
+
+\subsection{Prerequisite lectures}
+\label{sec:lectures}
+Selecting an audience in the report opens a separate view. A course planner receives that reader's account of what it followed, where it was lost and what it was missing, together with the editor's list of undefined terms and the opening of the paper, and proposes three to five \emph{prerequisite} topics ordered so that each builds on the last. It is instructed that topics must be background that the paper assumes (concepts, methods, notation, standard results) and never the paper's own contribution. One lecturer per topic then writes a self-contained lesson pitched at the reader's stage, with a worked example, the notation the paper is likely to use, a pointer to where the idea appears in the paper, and one classic source. Lecturers run in parallel and stream their text.
+
+\section{Implementation}
+\label{sec:impl}
+
+The whole client is a single HTML document with no build step. PDF text is extracted in the browser with PDF.js~\citep{pdfjs}; scanned PDFs without a text layer must be pasted, and \LaTeX{} source is accepted directly, which gives the agents the cleanest view of mathematics. Input is truncated to the first 60{,}000 characters, so that very long papers are only partly read; the interface states this.
+
+\subsection{Two deployments}
+\paragraph{Claude artifact.} The first deployment is a published Claude artifact. Model calls go through the artifact runtime's sampling capability, which runs on the \emph{visitor's} own Claude account after a one-time consent, so the author bears no model cost. The runtime also provides a per-user private store (used for the user's library of past reports), a shared store (used for public counters, writable only by users the owner has granted contributor access), and the option to install the page as a desktop application.
+
+\paragraph{Static website, free to use.} The second deployment is a static site served by GitHub Pages, so that visitors need neither a Claude account nor an API key. Every agent runs through a small serverless function (a Cloudflare Worker) that holds the site owner's API key. To prevent the key being used as a general-purpose proxy, the function accepts only a role (reader, editor, reviewer, planner or lecturer) and that role's inputs: a paper text and audience label, or, for the lecture agents, a short list of fields from an earlier report. The prompt, model, output schema and maximum input lengths are fixed server-side. Spending is bounded by per-visitor and global daily caps, counted in an estimated cost per call, and by a monthly spend limit on the key itself. An earlier version of the site offered only the readers free and asked visitors for their own API key for the other agents; we dropped this because pasting a key into a web page is a real barrier and a reasonable worry for most researchers.
+
+\paragraph{Reports as documents.} Each completed report, together with any lectures prepared for it, is kept in a library in the visitor's own browser, and can be exported as a PDF generated entirely on the client.
+
+\subsection{Privacy and a minimal public counter}
+\legible{} stores no paper text. On the website, the text passes from the browser through the serverless function, which keeps no copy or log of it, to the model provider; the provider's commercial terms do not permit training models on API inputs. Following the public-facing design of SnapJudge, the site shows a single shared number: how many times the Analyse button has been pressed. Each press increments the counter, and nothing about the paper (title, text or scores) is sent with it. We considered publishing aggregate score statistics, for instance a histogram of each audience's scores, but chose the bare count so that the public display cannot be read as evidence that submitted papers are retained.
+
+\subsection{Cost model}
+Table~\ref{tab:cost} gives an order-of-magnitude cost per paper at list prices in December 2026~\citep{anthropicmodels}. The estimates assume a paper of about $15{,}000$ input tokens and the stated output lengths (including model reasoning); actual costs vary with paper length and with how much each model reasons. The three readers together cost under one US cent, so nearly all of the cost of a full report lies in the two large-model agents.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}l l r r r@{}}
+\toprule
+Component & Model & Input tok. & Output tok. & Est.\ cost (USD) \\
+\midrule
+3 readers & small & $3\times15.5$k & $3\times2.5$k & $0.008$ \\
+Editor + reviewer & large & $2\times15.5$k & $2\times4$k & $0.28$ \\
+\midrule
+\multicolumn{4}{@{}l}{Full report} & $\approx 0.29$ \\
+\midrule
+Planner & small & $3$k & $1$k & $0.001$ \\
+4 lecturers & large & $4\times0.6$k & $4\times2.5$k & $0.21$ \\
+\midrule
+\multicolumn{4}{@{}l}{Lectures for one audience} & $\approx 0.21$ \\
+\bottomrule
+\end{tabular}
+\caption{Estimated cost per paper. Token counts are assumptions, not measurements. Prices: small model \$0.10/\$0.50 and large model \$4/\$20 per million input/output tokens.}
+\label{tab:cost}
+\end{table}
+
+\section{Proposed evaluation}
+\label{sec:eval}
+
+\legible{}'s outputs are only useful if simulated readers behave like real ones. We have not yet validated this, and we regard the following studies as necessary before scores are used for any consequential purpose. \todo{James and Laura: choose which of these to run before submission, and add results.}
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+  \item \textbf{Human-reader validity.} Recruit readers at each stage (advanced undergraduates and first-year PhD students; early-career faculty in adjacent areas; specialists) to read a stratified sample of papers, rate their comprehension, and mark where they first got lost. Measure the rank correlation between human and agent comprehension per stage, and the agreement between human and agent failure sections.
+  \item \textbf{Comprehension, not self-report.} Because self-rated understanding can be inflated, compare each reader's one-sentence takeaway against the authors' own statement of the main result, scored blind by human judges, and test whether this fidelity tracks the agent's score.
+  \item \textbf{Ordering and sensitivity.} Check that, across papers, scores are ordered $s_{\mathrm{stu}}\le s_{\mathrm{fac}}\le s_{\mathrm{exp}}$ in most cases, and that controlled edits (adding motivation, defining notation, or deleting an introduction) move the scores in the expected direction, especially the student's.
+  \item \textbf{Reliability.} Measure test--retest variance of each score across repeated runs on the same paper, and its sensitivity to the 60{,}000-character truncation.
+  \item \textbf{Blindness ablation.} Compare blind readers with readers who see the reviewer's report, to quantify anchoring.
+  \item \textbf{Relation to formulas.} Correlate scores with Flesch--Kincaid grade~\citep{kincaid1975}; we expect weak correlation, which would support the claim that audience-stratified assessment captures something formulas do not.
+  \item \textbf{Lecture usefulness.} In a pre/post design, test whether students who read the generated prerequisite lessons understand the paper better (by a short quiz written by its authors) than students who read a summary of the paper of equal length.
+\end{enumerate}
+
+\section{Limitations and ethical considerations}
+\label{sec:limits}
+
+\paragraph{Simulated readers are not readers.} A model asked to play a student may still bring an expert's knowledge to the text, and may misjudge what a real student finds hard. Scores should be read comparatively (across stages, and across drafts of one paper) rather than as absolute measurements, until validated as in \S\ref{sec:eval}.
+
+\paragraph{Bias and Goodhart effects.} The editor's standard is one aesthetic among several, and fields differ in their conventions. Optimising a draft for the scores could produce text that pleases the models rather than people. The system is intended as a second opinion for authors, not as an instrument for gatekeeping, ranking or assessing researchers.
+
+\paragraph{Not a peer review.} The reviewer agent is included to separate readability from merit; its verdict is not a substitute for expert review and should not be used in editorial decisions.
+
+\paragraph{Input fidelity.} PDF text extraction loses layout and can garble mathematics; figures are not seen; and truncation means long papers are only partly read.
+
+\paragraph{Privacy and cost.} Paper text is sent to a model provider under the visitor's own Claude account (artifact) or the site owner's key (website), and is not stored by \legible{}; the provider's commercial terms exclude it from model training. The public counter stores a single number. Hosting the agents free exposes the owner to cost; daily caps and a spend limit on the key bound this exposure.
+
+\section{Conclusion}
+\legible{} reframes readability assessment of research papers around the question of \emph{who} can follow a paper and \emph{where} they stop, using blind reader agents at distinct career stages, an editor held to an explicit expository standard, and lecturers that teach the prerequisites a paper assumes. The system is deliberately simple: memoryless calls, structured outputs and no inter-agent communication. Its main open question is empirical: whether simulated readers track real ones. We hope the open-source release makes that question easy to study.
+
+\section*{Acknowledgements}
+The interface was inspired by SnapJudge~\citep{snapjudge}. The software and a first draft of this manuscript were produced with the assistance of Claude (Anthropic); the authors take full responsibility for the content. \todo{funding and other acknowledgements.}
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+
+\appendix
+\section{Agent briefs}
+\label{app:prompts}
+The briefs below are reproduced from the released code. Text in \texttt{\$\{\ldots\}} is filled in at run time; each brief is followed by the paper text.
+
+\subsection*{Reader}
+\begin{lstlisting}
+You are ${persona} You are reading this paper cold, with no help, and must be honest about what you did not follow. Do not pretend to understand more than someone at your stage would.
+First note how the paper is divided into top-level sections, using its own numbering and headings (if unnumbered, count them in order).
+Return only JSON: {"score": 0-100 (how much of the paper you genuinely understood), "takeaway": string (the main result in one sentence, in your own words, as you understood it), "followed": string (what you could follow), "sections": integer (total number of top-level sections), "lost_section": integer (number of the section where you first lost the thread; 0 if you never did), "lost_name": string (that section's heading), "lost_at": string (what in that section lost you, and why; empty if nowhere), "missing": [up to 8 concepts, methods or notations you lacked the background for], "minutes": number (time you'd need to read it properly)}
+\end{lstlisting}
+
+\subsection*{Editor}
+\begin{lstlisting}
+You are the handling editor of a distinguished journal, the kind that prizes beautiful exposition. The paper below has been submitted. Judge how WELL WRITTEN it is, not whether the science is right.
+Hold it to the standard Erdos meant by proofs "from The Book": does the paper find the most natural, economical route to its ideas, so that the argument feels inevitable once seen? And is it written humanly: does it motivate before formalising, give intuition and examples, say why each step is there, and sound like a person explaining an idea to another person rather than a list of results? Also weigh structure and signposting, sentence clarity, and whether terms and notation are defined before use.
+Return only JSON: {"readability": 0-100, "elegance": 0-10, "human": 0-10, "structure": 0-10, "clarity": 0-10, "definitions": 0-10, "summary": string, "best": string, "worst": string, "issues": [up to 5 {"where", "problem", "fix"}], "jargon": [up to 10 terms]}
+\end{lstlisting}
+
+\subsection*{Reviewer}
+\begin{lstlisting}
+You are a rigorous senior peer reviewer for a top journal in this paper's field. Judge the SCIENCE only, not the writing.
+Return only JSON: {"title", "field", "subfield", "summary" (two sentences), "soundness": 0-10, "evidence": 0-10, "novelty": 0-10, "science_score": 0-100, "verdict": "accept"|"minor revision"|"major revision"|"reject", "strengths": [3], "concerns": [3]}
+\end{lstlisting}
+
+\subsection*{Course planner}
+\begin{lstlisting}
+You plan a short prerequisite course for ${persona}
+They are about to read the paper below. A blind reader at this stage reported: understood ...; got lost at ...; missing background ... The editor flagged these heavy terms: ...
+Choose 3 to 5 PREREQUISITE topics this reader must learn to understand the paper as written. They must be background knowledge (concepts, methods, notation, standard results) that the paper assumes, NOT the paper's own contribution or argument. Order them so each builds on the last.
+\end{lstlisting}
+
+\subsection*{Lecturer}
+\begin{lstlisting}
+You are a gifted university lecturer. Write a self-contained mini-lecture on "${topic}" for ${persona}
+Context: they will next read a paper in ${field} titled "${title}". It relies on this because: ${why}
+Teach the background itself; do not summarise or explain the paper's own results. 300 to 450 words. Pitch it exactly at this reader: start from what they already know. Include one small worked example or intuition, define notation the paper is likely to use, and end with a line "Where you'll meet it:" and a line "To go further:" naming one standard textbook chapter or classic source (no URLs).
+\end{lstlisting}
+
+\end{document}
