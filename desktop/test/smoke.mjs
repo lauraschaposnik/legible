@@ -67,7 +67,11 @@ try {
     .waitFor();
   assert.equal(await page.locator("#go").isDisabled(), true);
   assert.equal(await page.evaluate(() => typeof window.require), "undefined");
-  assert.equal(await page.locator("[data-nav]").count(), 6);
+  assert.equal(await page.locator("[data-nav]").count(), 5);
+  assert.equal(
+    await page.locator('[data-nav="ledger"], [data-v="ledger"], #pub').count(),
+    0,
+  );
   await page.locator("#file").setInputFiles({
     name: "sample.pdf",
     mimeType: "application/pdf",
@@ -85,14 +89,7 @@ try {
     await page.locator(`[data-t="${tab}"]`).click();
     assert.equal(await page.locator("#paste").isVisible(), tab !== "pdf");
   }
-  for (const tab of [
-    "how-it-works",
-    "agents",
-    "scoring",
-    "library",
-    "ledger",
-    "home",
-  ]) {
+  for (const tab of ["how-it-works", "agents", "scoring", "library", "home"]) {
     await page.locator(`[data-nav="${tab}"]`).click();
     await page.waitForFunction(
       (tab) =>
@@ -119,7 +116,7 @@ try {
   await app.close();
   app = undefined;
   console.log(
-    "Passed: sandbox, PDF extraction, input modes, six tabs and signed-out sample lectures.",
+    "Passed: sandbox, PDF extraction, input modes, five tabs and signed-out sample lectures.",
   );
   const mockMain = join(temp, "mock-main.cjs");
   await build({
@@ -285,10 +282,7 @@ try {
     /Field expert · unavailable/,
   );
   assert.match(await page.locator("#msg").textContent(), /Partial/);
-  await page.locator('[data-nav="ledger"]').click();
-  assert.equal(await page.locator("#sE").textContent(), "92");
-  assert.equal(await page.locator("#sG").textContent(), "20");
-  assert.equal(await page.locator("#sP").textContent(), "2");
+  assert.equal(await page.locator("#sN").textContent(), "3");
   await page.locator('[data-nav="home"]').click();
   await upload(page, paper + " TEST_CANCEL");
   await page.locator("#go").click();
@@ -341,7 +335,7 @@ try {
   assert.equal(app.windows().length, 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Passed: complete panel, partial failures, model selection, library search/delete, single-window enforcement, one-step Back navigation, report/background PDF export and cancellation, streaming, cached lessons, cancellation, ledger averages, light/dark UI and restart persistence.",
+    "Passed: complete panel, partial failures, model selection, library search/delete, single-window enforcement, one-step Back navigation, report/background PDF export and cancellation, streaming, cached lessons, cancellation, light/dark UI and restart persistence.",
   );
 } finally {
   if (app) await app.close();

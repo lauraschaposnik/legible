@@ -17,18 +17,20 @@ export async function prepareArtifact() {
       `<meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">`,
     );
+  // Keep the source artifact intact; the desktop app uses only My library.
+  html = html
+    .replace('<a href="#ledger" data-nav="ledger">Ledger</a>', "")
+    .replace(/<section class="band" data-v="ledger"[\s\S]*?<\/section>\n/, "")
+    .replace(/    <label class="chk">[\s\S]*?<\/label>\n/, "")
+    .replace(/    <div><h3>The ledger<\/h3>[\s\S]*?<\/div>\n/, "");
   const replacements = [
     [
       "Text is extracted in your browser; scanned PDFs need the Text tab. You need to be signed in to Claude: the agents run on your own account.",
       "Text is extracted on your computer; scanned PDFs need the Text tab. Connect ChatGPT above: the agents run on your own subscription.",
     ],
     [
-      "Show my paper's title in the shared ledger (uncheck to keep it private)",
-      "Show my paper's title in the local ledger (uncheck to hide it there)",
-    ],
-    [
       "Only the title, field, date and scores go into the ledger. The paper's text stays in your browser and is sent only to Claude to run the panel.",
-      "Only the title, field, date and scores appear in the local ledger. Paper text is sent to OpenAI to run the panel. Reports, lectures and a short paper excerpt are saved on this computer; nothing is published to a shared ledger.",
+      "Paper text is sent to OpenAI to run the panel. Reports, lectures and a short paper excerpt are saved in My library on this computer. Nothing is published to other users.",
     ],
     [
       "The three readers use Claude's faster model and never see each other's notes or the reviewer's report; the editor and reviewer use the standard model.",
@@ -36,12 +38,6 @@ export async function prepareArtifact() {
     ],
     ["judgement of Claude agents", "judgement of AI agents"],
     ["in a new tab,", "on a page in this app,"],
-    ["people who used it", "papers with complete panels"],
-    [
-      "Shared counters load once you are signed in.",
-      "Counters describe the papers saved on this computer.",
-    ],
-    ["<h2>Shared ledger</h2>", "<h2>Local ledger</h2>"],
     [
       "Only you can see your library.",
       "Your library stays on this computer, shared by users of this OS account.",
@@ -53,10 +49,6 @@ export async function prepareArtifact() {
     ],
     ["opens a new tab.", "opens a lecture page in this app."],
     ["saved in your browser.", "saved on your computer."],
-    [
-      "go into the shared ledger that feeds the counters.",
-      "go into the local ledger that feeds the counters. Nothing is published to other users.",
-    ],
     ["The readers are Claude playing", "The readers are AI models playing"],
     ["papers analysed so far", "papers saved here"],
   ];

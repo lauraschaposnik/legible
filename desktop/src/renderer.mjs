@@ -190,7 +190,6 @@ async function run() {
     current = await api.analyse({
       text,
       title: $("title").value,
-      pub: $("pub").checked,
       ...account.selection(),
     });
     render(current);
@@ -309,60 +308,6 @@ function render(c) {
       "</p>";
 }
 
-// ---------- local ledger ----------
-function ledger() {
-  const papers = lib.map(parse).filter(Boolean);
-  $("sN").textContent = papers.length.toLocaleString();
-  $("sP").textContent = papers.filter(
-    (c) =>
-      c.readers.every((r) => typeof r.score === "number") &&
-      typeof c.ed.readability === "number" &&
-      typeof c.rev.science_score === "number",
-  ).length;
-  $("statnote").textContent =
-    "Counters describe the papers saved on this computer. Unavailable scores are excluded; nothing is shared publicly.";
-  const average = (xs) =>
-    xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : "–";
-  const av = AUD.map((a, i) =>
-    average(papers.map((c) => c.readers[i]?.score).filter(Number.isFinite)),
-  );
-  $("sU").textContent = av[0];
-  $("sE").textContent = av[2];
-  $("sG").textContent = average(
-    papers
-      .filter(
-        (c) =>
-          Number.isFinite(c.readers[0]?.score) &&
-          Number.isFinite(c.readers[2]?.score),
-      )
-      .map((c) => c.readers[2].score - c.readers[0].score),
-  );
-  $("avgLadder").innerHTML = AUD.map(
-    (a, i) =>
-      `<div class="rung"><span><b style="font:600 16px 'IBM Plex Sans'">${a.n}</b></span><div class="bar"><i style="width:${typeof av[i] === "number" ? av[i] : 0}%"></i></div><b>${av[i]}</b></div>`,
-  ).join("");
-  $("feed").innerHTML =
-    papers
-      .slice(0, 10)
-      .map(
-        (c) =>
-          `<li><span>${c.pub ? esc(c.title) : '<span class="note">Title kept private</span>'}<br><span class="note">${esc(c.rev.field)} · ${esc(new Date(c.date).toLocaleDateString())}</span></span><span class="sc">Student ${num(c.readers[0]?.score)} · Faculty ${num(c.readers[1]?.score)} · Expert ${num(c.readers[2]?.score)}</span></li>`,
-      )
-      .join("") || '<li><span class="note">No papers yet.</span></li>';
-  const fields = {};
-  papers.forEach((c) => {
-    if (c.rev.field) fields[c.rev.field] = (fields[c.rev.field] || 0) + 1;
-  });
-  $("fields").textContent = Object.keys(fields).length
-    ? "Most analysed fields: " +
-      Object.entries(fields)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 4)
-        .map(([f, n]) => `${f} (${n})`)
-        .join(", ")
-    : "";
-}
-
 // ---------- primer (lecturer agents) ----------
 function md(s) {
   return esc(s)
@@ -469,7 +414,6 @@ const VIEWS = [
   "agents",
   "scoring",
   "library",
-  "ledger",
 ];
 function showMain(v) {
   viewVersion++;
@@ -577,7 +521,7 @@ async function libLoad() {
     json: JSON.stringify(c),
   }));
   libRender();
-  ledger();
+  $("sN").textContent = lib.length.toLocaleString();
 }
 function parse(e) {
   try {
