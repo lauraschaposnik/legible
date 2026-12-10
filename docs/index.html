@@ -97,6 +97,7 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:transparent;co
 .pipe li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .pipe .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);font:600 15px Newsreader,serif}
 .pipe small{display:block;color:var(--mute);font-size:13px}
+.retry{padding:6px 12px;min-height:0;font-size:13px}
 .pipe .st{font-size:13px;color:var(--mute);white-space:nowrap}
 .pipe li.run{border-color:var(--pen)}.pipe li.run .ic{background:var(--pen);color:#fff;animation:p 1.2s infinite}
 .pipe li.lock{opacity:.6}.pipe li.lock .st{color:var(--pen)}
@@ -272,7 +273,7 @@ ul.tight{margin:6px 0 0;padding-left:20px}ul.tight li{margin:4px 0}
 const ART_URL = location.origin + location.pathname;
 const AUD = [
  {k:"student",n:"Student",d:"final-year undergraduate or early PhD student",p:"a student in the same broad discipline as this paper, somewhere between a final-year undergraduate and a first-year PhD student. You have the discipline's core courses and some graduate material, and have read a handful of research papers, none in this exact subfield."},
- {k:"faculty",n:"Early faculty",d:"assistant professor, adjacent subfield",p:"an assistant professor who works in an adjacent subfield of the same discipline. You are fluent in the discipline's general methods but do not follow this specific literature."},
+ {k:"faculty",n:"Early faculty",d:"assistant professor, adjacent subfield",p:"an assistant professor in the same discipline as this paper, working in a neighbouring subfield. You know everything a strong PhD student in the discipline knows, and more: you are fluent in the discipline's general methods and have refereed papers, but you do not follow this specific literature closely."},
  {k:"expert",n:"Field expert",d:"senior researcher in this exact area",p:"a senior researcher who works in exactly this paper's research area and knows its literature, notation and standard results well."}];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -282,7 +283,7 @@ let paperText = "", sample = null, db = null, uid = null, current = null;
 
 const STAGES = [...AUD.map((a,i) => [String(i+1), a.n + " reader", "Blind read, as a reader at this stage: " + a.d]),
  ["E","Editor","Judges the writing: elegance, human voice, clarity"],["R","Reviewer","Judges the science: soundness, evidence, novelty"]];
-function pipe(state){ $("pipe").innerHTML = STAGES.map((s,i) => `<li class="${state[i]||""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${({run:"reading…",done:"done",err:"failed",lock:"skipped"})[state[i]]||"waiting"}</span></li>`).join(""); }
+function pipe(state){ $("pipe").innerHTML = STAGES.map((s,i) => `<li class="${state[i]||""}"><span class="ic">${s[0]}</span><span><b>${s[1]}</b><small>${s[2]}</small></span><span class="st">${state[i] === "err" && lastLong ? `<button class="ghost retry" data-retry="${i}">Run again</button> ` : ""}${({run:"reading…",done:"done",err:"failed",lock:"skipped"})[state[i]]||"waiting"}</span></li>`).join(""); }
 pipe([]);
 
 // ---------- file input ----------
@@ -354,6 +355,23 @@ First note how the paper is divided into top-level sections, using its own numbe
 Return only JSON: {"score": 0-100 (how much of the paper you genuinely understood), "takeaway": string (the main result in one sentence, in your own words, as you understood it), "followed": string (what you could follow), "sections": integer (total number of top-level sections), "lost_section": integer (number of the section where you first lost the thread; 0 if you never did), "lost_name": string (that section's heading), "lost_at": string (what in that section lost you, and why; empty if nowhere), "missing": [up to 8 concepts, methods or notations you lacked the background for], "minutes": number (time you'd need to read it properly)}
 PAPER:\n${t}`;
 
+const stageCall = (i, long) => i < AUD.length ? agent("reader", { audience: AUD[i].k, text: long }) : agent(i === AUD.length ? "editor" : "reviewer", { text: long });
+var lastLong = "", lastId = "", pipeState = [];
+function canRetry(c){ return !!(lastLong && c && c.id === lastId); }
+async function retryStage(i){
+  const c = current;
+  if (!canRetry(c)) { $("msg").innerHTML = '<span class="err">Run the paper again from the Analyse tab to retry this agent.</span>'; return; }
+  const st = pipeState; if (st[i] === "run") return;
+  st[i] = "run"; pipe(st); $("log").classList.remove("hidden"); log(i, "trying again");
+  document.querySelectorAll(`[data-retry="${i}"]`).forEach(b => { b.disabled = true; b.textContent = "Running…"; });
+  try {
+    const r = await stageCall(i, lastLong);
+    st[i] = "done"; pipe(st); log(i, summary(i, r));
+    if (i < AUD.length) c.readers[i] = r; else if (i === AUD.length) c.ed = r; else { c.rev = r; if (c.title === "Untitled paper" && r.title) c.title = r.title; }
+    store.set("legible:latest", c); libSave(c); render(c);
+  } catch (e) { st[i] = "err"; pipe(st); log(i, "failed again: " + (e.message || e.code || "no answer")); render(c); }
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-retry]"); if (b) { ev.preventDefault(); retryStage(Number(b.dataset.retry)); } });
 $("go").onclick = run;
 const t0 = { v: 0 };
 function log(i, text){
@@ -373,8 +391,8 @@ async function run(){
   const text = (paperText || $("paste").value).trim();
   if (text.length < 500) { $("msg").innerHTML = '<span class="err">Add a paper first: at least a full abstract and introduction.</span>'; return; }
   $("go").disabled = true; $("msg").textContent = "The panel is reading…"; t0.v = 0;
-  const st = []; pipe(st);
-  const long = text.slice(0, 60000);
+  const st = []; pipeState = st; pipe(st);
+  const long = text.slice(0, 60000); lastLong = long; lastId = "";
   $("log").innerHTML = ""; $("log").classList.remove("hidden"); let lastErr = "";
   if (!WORKER_URL) { $("msg").innerHTML = '<span class="err">Legible is being switched on. Please try again soon.</span>'; $("log").classList.add("hidden"); $("go").disabled = false; return; }
   count();
@@ -387,7 +405,7 @@ async function run(){
     const [r0, r1, r2, ed, rev] = res, rd = [r0, r1, r2];
     current = { id: Date.now().toString(36), date: new Date().toLocaleDateString(), title: $("title").value.trim() || rev?.title || guessTitle(text),
       rev: rev || {}, ed: ed || {}, readers: AUD.map((a,i) => rd[i] || {}), excerpt: text.slice(0, 14000) };
-    store.set("legible:latest", current); libSave(current);
+    store.set("legible:latest", current); libSave(current); lastId = current.id;
     sample = null; render(current); $("msg").textContent = "Done.";
     $("report").scrollIntoView({behavior: "smooth"});
   } catch (e) { $("msg").innerHTML = `<span class="err">${esc(e.message || e.code || "Something went wrong.")}</span>`; }
@@ -404,20 +422,20 @@ function render(c){
   const rs = c.readers.map(r => num(r.score));
   $("rBig").innerHTML = [...AUD.map((a,i) => [rs[i], a.n.toLowerCase() + " comprehension"]),[c.ed.readability == null ? "–" : num(c.ed.readability),"writing quality (editor)"]].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
   $("ladder").innerHTML = AUD.map((a,i) => `<div class="rung"><a href="${primerHref(a.k)}" target="_blank" rel="noopener" data-k="${a.k}">${a.n}<small>${a.d}</small></a><div class="bar"><i style="width:${rs[i]}%"></i></div><b>${rs[i]}</b></div>`).join("");
-  const lockedCard = who => `<h3>${who}</h3><div class="locked">The ${who.toLowerCase()} did not answer this time. Run the paper again to get this report.</div>`;
+  const lockedCard = (who, i) => `<h3>${who}</h3><div class="locked">The ${who.toLowerCase()} did not answer this time. ${canRetry(c) ? `<button class="ghost retry" data-retry="${i}">Run again</button>` : "Run the paper again to get this report."}</div>`;
   const r = c.rev, e = c.ed, L = xs => `<ul class="tight">${(xs||[]).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   $("rRev").innerHTML = `<h3>Reviewer · science ${num(r.science_score)}/100</h3>${r.verdict ? `<span class="verdict">${esc(r.verdict)}</span>` : ""}
    <p>${esc(r.summary)}</p><p class="note">Soundness ${esc(r.soundness ?? "–")}/10 · Evidence ${esc(r.evidence ?? "–")}/10 · Novelty ${esc(r.novelty ?? "–")}/10</p>
    <b>Strengths</b>${L(r.strengths)}<p style="margin-bottom:0"><b>Concerns</b></p>${L(r.concerns)}`;
-  if (r.science_score == null) $("rRev").innerHTML = lockedCard("Reviewer");
+  if (r.science_score == null) $("rRev").innerHTML = lockedCard("Reviewer", AUD.length + 1);
   $("rEd").innerHTML = `<h3>Editor · writing ${num(e.readability)}/100</h3><p>${esc(e.summary)}</p>
    <p class="note">"From the Book" elegance ${esc(e.elegance ?? "–")}/10 · Human voice ${esc(e.human ?? "–")}/10 · Structure ${esc(e.structure ?? "–")}/10 · Clarity ${esc(e.clarity ?? "–")}/10 · Definitions ${esc(e.definitions ?? "–")}/10</p>
    ${e.best ? `<p><b>Best put:</b> ${esc(e.best)}</p>` : ""}${e.worst ? `<p><b>Most hidden:</b> ${esc(e.worst)}</p>` : ""}
    <b>Fixes worth making</b><ul class="tight">${(e.issues||[]).map(x => `<li><b>${esc(x.where)}:</b> ${esc(x.problem)} <i>${esc(x.fix)}</i></li>`).join("")}</ul>
    ${(e.jargon||[]).length ? `<p style="margin-bottom:0"><b>Heavy or undefined terms</b></p>${e.jargon.map(j => `<span class="tag">${esc(j)}</span>`).join("")}` : ""}`;
-  if (e.readability == null) $("rEd").innerHTML = lockedCard("Editor");
+  if (e.readability == null) $("rEd").innerHTML = lockedCard("Editor", AUD.length);
   $("rReaders").innerHTML = c.readers.map((x,i) => `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>
-   <p><b>Takeaway:</b> ${esc(x.takeaway || "No answer.")}</p>
+   <p><b>Takeaway:</b> ${x.takeaway ? esc(x.takeaway) : `This reader did not answer. ${canRetry(c) ? `<button class="ghost retry" data-retry="${i}">Run again</button>` : ""}`}</p>
    <p><b>Lost at:</b> ${x.lost_section ? `Section ${esc(x.lost_section)}${x.sections ? " of " + esc(x.sections) : ""}${x.lost_name ? " (" + esc(x.lost_name) + ")" : ""}. ` : (x.lost_at ? "" : "Never lost the thread.")}${esc(x.lost_at || "")}</p>
    ${(x.missing||[]).length ? `<p style="margin-bottom:4px"><b>Background they were missing</b></p>${x.missing.map(m => `<span class="tag">${esc(m)}</span>`).join("")}` : ""}
    ${x.minutes ? `<p class="note">About ${esc(Math.round(x.minutes))} minutes to read properly.</p>` : ""}</div>`).join("");

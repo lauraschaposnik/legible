@@ -10,7 +10,7 @@ const COST = { reader: 1, editor: 15, reviewer: 15, plan: 1, lecture: 5 };
 
 const AUD = {
   student: "a student in the same broad discipline as this paper, somewhere between a final-year undergraduate and a first-year PhD student. You have the discipline's core courses and some graduate material, and have read a handful of research papers, none in this exact subfield.",
-  faculty: "an assistant professor who works in an adjacent subfield of the same discipline. You are fluent in the discipline's general methods but do not follow this specific literature.",
+  faculty: "an assistant professor in the same discipline as this paper, working in a neighbouring subfield. You know everything a strong PhD student in the discipline knows, and more: you are fluent in the discipline's general methods and have refereed papers, but you do not follow this specific literature closely.",
   expert: "a senior researcher who works in exactly this paper's research area and knows its literature, notation and standard results well.",
 };
 
