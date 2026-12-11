@@ -20,8 +20,10 @@
 %  * Introduction: open in plain language on the thing itself, never on
 %    a question; state the aim with "dedicated"; walk through the
 %    sections in prose (no "organised as follows" paragraph and no
-%    bulleted contributions list); acknowledgements at the end of the
-%    introduction, in the third person ("The authors are thankful to").
+%    bulleted contributions list).
+%  * End matter, before the references, as bold run-in paragraphs (Laura's
+%    latest format): Acknowledgements, Competing interests, Author
+%    contributions, AI-assisted technologies, Funding.
 %  * Exposition is in paragraphs; lists only inside statements.
 %    The model sits in numbered Definitions with a running Example.
 %  * Conclusion opens "In this paper we have" and ends on "it would be
@@ -119,8 +121,6 @@ In what follows we shall first place \legible{} among related work in Section~\r
   L_\pi := \sum_{j} \pi_j\, \frac{s_j}{100},
 \]
 the expected comprehension of a reader drawn from an audience $\pi$ chosen by the user. Section~\ref{sec:eval} sets out a three-stage evaluation: a pilot that needs no outside data, a human anchor study, and a calibration against what real readers say in public about around $1{,}000$ arXiv papers, together with the threats to its validity. Section~\ref{sec:concl} concludes and Section~\ref{sec:limits} discusses the limits of the approach. Section~\ref{sec:tool} describes the two public deployments, their treatment of privacy, and the cost of a report, and the agent briefs are given in Appendix~\ref{app:prompts}. The software is open source, at \url{https://github.com/lauraschaposnik/legible}, and runs at \url{https://lauraschaposnik.com/legible/}.
-
-The interface of \legible{} was inspired by SnapJudge~\citep{snapjudge}. \todo{funding: ``The authors are thankful to \dots''.}
 
 \section{Related work}
 \label{sec:related}
@@ -402,9 +402,20 @@ Planner & small & $3$k & $1$k & $0.001$ \\
 \label{tab:cost}
 \end{table}
 
-\section*{AI use statement}
+\bigskip
+\noindent\textbf{Acknowledgements.} LPS is grateful to Magdalen College and the Mathematical Institute at the University of Oxford for their hospitality and support during the Visiting Fellowship in the course of which this work was completed. The interface of \legible{} was inspired by SnapJudge~\citep{snapjudge}. \todo{thanks from JU, if any.}
 
-The software of \legible{} and a first draft of this manuscript were produced with the assistance of Claude (Anthropic). Every reference was checked against its arXiv or publisher record, and the authors take full responsibility for the content.
+\smallskip
+\noindent\textbf{Competing interests.} The authors have no relevant financial or non-financial interests to disclose.
+
+\smallskip
+\noindent\textbf{Author contributions.} Conceptualization: Laura P.~Schaposnik, James Unwin; Methodology: Laura P.~Schaposnik, James Unwin; Software: Laura P.~Schaposnik; Writing: Laura P.~Schaposnik, James Unwin. Both authors read and approved the final manuscript. \todo{confirm the roles with JU.}
+
+\smallskip
+\noindent\textbf{AI-assisted technologies.} The agents of \legible{} are Claude models (Anthropic), as described in Section~\ref{sec:tool}. Claude (Anthropic) was also used in December 2026 to write the software and a first draft of this manuscript, and to search for and check references; every reference was checked against its arXiv or publisher record. All AI-assisted output was reviewed and edited by the authors, taking responsibility for the final manuscript.
+
+\smallskip
+\noindent\textbf{Funding.} The research of LPS is partially supported by NSF FRG Award DMS2152107 and NSF CAREER Award DMS 1749013, and also supported in part by grants from the NSF (DMS2235451) and Simons Foundation (MP-TMPS-00005320) to the NSF-Simons National Institute for Theory and Mathematics in Biology (NITMB), and by a Simons Travel Award. \todo{funding of JU.}
 
 \bibliographystyle{unsrtnat}
 \bibliography{refs}
