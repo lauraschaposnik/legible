@@ -102,7 +102,7 @@
 \maketitle
 
 \begin{abstract}
-Whether a research paper can be followed depends on who is reading it. Readability formulas score sentence length, automated reviewers judge the science, and detectors ask whether a text was machine-written; none of them says which readers a paper loses, and where. In this paper we introduce \legible{}, an open-source system in which three blind reader agents, at the level of a student, an early-career faculty member and a field expert, each read a paper three times and report how much of it they understood and the section at which they first lost the thread. We define scores for the resulting ladder, drawing on item response theory and on how essays and competition entries are judged, and set out how the readers shall be calibrated against human readers and against public discussion of about $1{,}000$ arXiv papers.
+Whether a research paper can be followed depends on who is reading it. Readability formulas, automated reviewers and detectors of machine-written text do not say which readers a paper loses, and where. In this paper we introduce \legible{}, an open-source system in which three blind reader agents, at the level of a student, an early-career faculty member and a field expert, each read a paper three times and report how much of it they understood and the section at which they first lost the thread. We define scores for the resulting ladder, drawing on item response theory and on how essays and competition entries are judged, and set out how the readers shall be calibrated against human readers and against public discussion of about $1{,}000$ arXiv papers.
 \end{abstract}
 
 \section{Introduction}
@@ -123,6 +123,8 @@ The interface of \legible{} was inspired by SnapJudge~\citep{snapjudge}. \todo{f
 
 \section{Related work}
 \label{sec:related}
+
+\legible{} sits between five lines of work: classical readability formulas, LLMs used as reviewers, systems that adapt science writing to an audience, the simulation of people with LLMs, and the judging of essays and competition entries. We recall each in turn, and say where \legible{} differs.
 
 \paragraph{Readability formulas.} Classical measures such as Flesch Reading Ease~\citep{flesch1948} and the Flesch--Kincaid grade level~\citep{kincaid1975} score sentence and word length. They are independent of the reader and blind to the main source of difficulty in research papers: unstated background, undefined notation, and arguments that assume a literature. \legible{} complements rather than replaces them.
 
@@ -215,6 +217,8 @@ The personas are written so that each stage contains the one below it. In early 
 
 \subsection{Auxiliary agents}
 \label{sec:editor}
+
+The ladder is the main output, but three further agents support it: an editor that judges the exposition, a reviewer that judges the science, and lecturers that teach the background a reader was missing. None of them sees the readers' reports, nor each other's.
 
 \paragraph{The editor and the ``Book'' standard.} Generic writing feedback tends towards surface edits. We instead give the editor an explicit and demanding standard drawn from mathematics: Erd\H{o}s's notion of proofs ``from The Book''~\citep{aigner2018}, the most natural and economical route to a result, which feels inevitable once seen. We pair it with a second criterion, a \emph{human} voice: motivation before formalism, intuition and examples, saying why each step is there, and sounding like a person explaining an idea to another person. The editor scores these two criteria together with structure, sentence clarity, and definitions before use, and quotes the passage that is best put and the one that most hides its idea, each located by section. It also checks the craft of the exposition against a list taken from the authors' own house rules for writing papers: whether the introduction opens on the object rather than on a question and walks through the paper section by section; whether every section with subsections opens with a paragraph saying what it does; whether symbols are defined before use, displayed equations are punctuated and figures are referred to; whether claims are at the right strength and others' work is credited by name; whether a theorem is followed by prose saying what it is for; and whether words such as ``clearly'' are used where a step is not clear. The most important lapses are reported, located by section, among its suggested fixes. The overall writing score $w$ is the editor's holistic judgement, not a formula over the sub-scores, in the same way as an essay marker's holistic mark sits beside the analytic traits.
 
@@ -327,9 +331,9 @@ Some papers are discussed at length online, and the discussion often says who co
 
 \paragraph{Threats to validity.} Three threats need particular care. The first is \emph{memory}. A model may have seen a well-known paper, or its discussion, in training, and a reader could then recall rather than read. Calibration therefore uses papers posted after the models' training cutoff, and readers see each paper with its title, authors, identifiers and acknowledgements removed. For any older paper, a separate call is asked to state the paper's main result from its title alone; papers it recognises are flagged, and results are reported with and without them. A perturbation test measures the effect directly: renaming the notation and paraphrasing the abstract and introduction, whilst keeping the mathematics, should leave the score of a reader that reads the paper unchanged, and the size of any drop is itself a measure of contamination.
 
-The second threat is that \emph{confusion is posted and understanding is not}. People post far more often when confused than when they have understood, so the volume of confused comments is not a measure of difficulty. We therefore use the discussion mainly to locate where readers struggle and which background they lack; we normalise any count of confused comments by the attention a paper receives (its total discussion and citations); and we give weight to sources that record understanding as well as confusion, such as clarity scores, course reading lists (a paper assigned to undergraduates is evidence that undergraduates can follow it), and answers and explanatory posts, which show who could explain a step and not only who asked about it. Statistically, confusion is observed when it occurs and silence otherwise, which is the setting of learning from positive and unlabelled data, and we shall treat it as such rather than read silence as understanding.
+The second threat is that \emph{confusion is posted and understanding is not}. People post far more often when confused than when they have understood, so the volume of confused comments is not a measure of difficulty. Hence we use the discussion mainly to locate where readers struggle and which background they lack; we normalise any count of confused comments by the attention a paper receives (its total discussion and citations); and we give weight to sources that record understanding as well as confusion, such as clarity scores, course reading lists (a paper assigned to undergraduates is evidence that undergraduates can follow it), and answers and explanatory posts, which show who could explain a step and not only who asked about it. Statistically, confusion is observed when it occurs and silence otherwise, which is the setting of learning from positive and unlabelled data, and we shall treat it as such rather than read silence as understanding.
 
-The third threat is \emph{selection}. Discussed papers are not typical papers, and the career stage of an online commenter can only be inferred. Per-stage agreement is therefore reported with the extractor's uncertainty, and the human anchor of Section~\ref{sec:anchor}, rather than the discussion, remains the primary test.
+The third threat is \emph{selection}. Discussed papers are not typical papers, and the career stage of an online commenter can only be inferred. Per-stage agreement is thus reported with the extractor's uncertainty, and the human anchor of Section~\ref{sec:anchor}, rather than the discussion, remains the primary test.
 
 \subsection{Further studies}
 \label{sec:further}
@@ -343,6 +347,8 @@ In this paper we have introduced \legible{}, which reframes the readability of a
 
 \section{Limitations}
 \label{sec:limits}
+
+The approach has four limitations that a user of \legible{} should keep in mind, and which the evaluation of Section~\ref{sec:eval} is designed in part to measure.
 
 \paragraph{Simulated readers are not readers.} A model asked to play a student may still bring an expert's knowledge to the text~\citep{balog2026fifthgrader}, and may misjudge what a real student finds hard. Until the evaluation of Section~\ref{sec:eval} is done, scores should be read comparatively (across stages, and across drafts of one paper) rather than as absolute measurements. The failure point is reconstructed by the reader after reading, not observed.
 
