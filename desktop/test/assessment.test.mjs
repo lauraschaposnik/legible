@@ -55,15 +55,17 @@ async function fixture(t, override) {
 test("all five blind roles use original prompts, separate models and persist a complete report", async (t) => {
   const f = await fixture(t);
   const c = await f.service.analyse(request);
-  assert.equal(f.calls.length, 5);
+  // Each reader reads three times, as separate calls.
+  assert.equal(f.calls.length, 11);
   assert.deepEqual(
     f.calls.map((c) => c.input),
-    [...AUD.map((a) => RDR(a, paper)), EDT(paper), REV(paper)],
+    [...AUD.flatMap((a) => Array(3).fill(RDR(a, paper))), EDT(paper), REV(paper)],
   );
   assert.deepEqual(
     f.calls.map((c) => c.model),
-    ["quick", "quick", "quick", "standard", "standard"],
+    [...Array(9).fill("quick"), "standard", "standard"],
   );
+  assert.deepEqual(c.readers[0].runs, [72, 72, 72]);
   assert.deepEqual(
     c.readers.map((r) => r.score),
     [72, 83, 92],
@@ -141,7 +143,7 @@ test("cancel aborts every panel request and prevents saving; busy and model vali
       ),
   );
   const task = f.service.analyse(request);
-  while (f.calls.length < 5) await new Promise((r) => setTimeout(r, 1));
+  while (f.calls.length < 11) await new Promise((r) => setTimeout(r, 1));
   await assert.rejects(f.service.analyse(request), /already|Another/);
   f.service.cancel();
   await assert.rejects(task, /Cancelled/);
@@ -150,7 +152,7 @@ test("cancel aborts every panel request and prevents saving; busy and model vali
     f.service.analyse({ ...request, quickModel: "missing" }),
     /no longer available/,
   );
-  assert.equal(f.calls.length, 5);
+  assert.equal(f.calls.length, 11);
 });
 test("cancelling lectures retains complete lessons and makes unfinished topics retryable", async (t) => {
   const f = await fixture(t);
@@ -252,7 +254,7 @@ test("all role briefs remain verbatim copies of the canonical Claude artifact", 
   );
   const briefsSource = artifact.slice(
     artifact.indexOf("const REV ="),
-    artifact.indexOf('$("go").onclick'),
+    artifact.indexOf("const stageCall"),
   );
   const original = runInNewContext(
     audienceSource + briefsSource + ";({AUD,RDR,EDT,REV})",
@@ -261,4 +263,42 @@ test("all role briefs remain verbatim copies of the canonical Claude artifact", 
     assert.equal(RDR(AUD[i], paper), original.RDR(original.AUD[i], paper));
   assert.equal(EDT(paper), original.EDT(paper));
   assert.equal(REV(paper), original.REV(paper));
+});
+
+test("readers keep the median of three readings, and an out-of-order pair reads again blind", async (t) => {
+  let faculty = 0;
+  const f = await fixture(t, async (o) => {
+    const text = responseFor(o.input);
+    if (o.input === RDR(AUD[1], paper)) {
+      faculty++;
+      const r = JSON.parse(text);
+      // Three low readings put faculty below the student; the fourth (the re-read) is in order.
+      return JSON.stringify(
+        faculty <= 3
+          ? { ...r, score: 40 + faculty, lost_section: 1 }
+          : { ...r, score: 85, lost_section: 2 },
+      );
+    }
+    return text;
+  });
+  const c = await f.service.analyse(request);
+  assert.equal(faculty, 4);
+  assert.equal(c.readers[1].score, 85);
+  assert.deepEqual(c.readers[1].runs, [41, 42, 43, 85]);
+  assert.equal(c.readers[1].reread, true);
+  assert.equal(c.readers[0].reread, true);
+});
+test("an inversion that survives the re-read is kept and marked", async (t) => {
+  const f = await fixture(t, async (o) => {
+    const text = responseFor(o.input);
+    if (o.input === RDR(AUD[1], paper))
+      return JSON.stringify({ ...JSON.parse(text), score: 30, lost_section: 1 });
+    return text;
+  });
+  const { ladderBad } = await import("../src/assessment.mjs");
+  const c = await f.service.analyse(request);
+  assert.equal(c.readers[1].score, 30);
+  assert.deepEqual(c.readers[1].runs, [30, 30, 30]);
+  assert.equal(c.readers[1].reread, true);
+  assert.equal(ladderBad(c.readers), true);
 });

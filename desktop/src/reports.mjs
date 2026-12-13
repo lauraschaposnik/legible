@@ -47,7 +47,7 @@ export function parseAgent(role, text) {
     ])
       out[k] = score(r[k], 10);
     for (const k of ["summary", "best", "worst"]) out[k] = str(r[k]);
-    out.issues = list(r.issues, 5, (x) => {
+    out.issues = list(r.issues, 8, (x) => {
       obj(x);
       return { where: str(x.where), problem: str(x.problem), fix: str(x.fix) };
     });

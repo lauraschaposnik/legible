@@ -2,6 +2,24 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import { AUD, RDR, EDT, REV } from "./prompts.mjs";
 import { setupAccount } from "./account.mjs";
 GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.mjs", location.href).href;
+// Ordering check, as in src/assessment.mjs (the renderer cannot import main-process modules).
+const lostAt = (r) =>
+  r.lost_section ? Number(r.lost_section) : (Number(r.sections) || 0) + 1;
+const outOfOrder = (lo, hi) =>
+  !!(
+    lo &&
+    hi &&
+    typeof lo.score === "number" &&
+    typeof hi.score === "number" &&
+    (lo.score > hi.score + 10 || lostAt(lo) >= lostAt(hi) + 2)
+  );
+const ladderBad = (rd) =>
+  [
+    [0, 1],
+    [1, 2],
+    [0, 2],
+  ].some(([a, b]) => outOfOrder(rd[a], rd[b]));
+
 const api = window.legible;
 const account = setupAccount();
 const $ = (id) => document.getElementById(id);
@@ -285,11 +303,20 @@ function render(c) {
    ${e.best ? `<p><b>Best put:</b> ${esc(e.best)}</p>` : ""}${e.worst ? `<p><b>Most hidden:</b> ${esc(e.worst)}</p>` : ""}
    <b>Fixes worth making</b><ul class="tight">${(e.issues || []).map((x) => `<li><b>${esc(x.where)}:</b> ${esc(x.problem)} <i>${esc(x.fix)}</i></li>`).join("")}</ul>
    ${(e.jargon || []).length ? `<p style="margin-bottom:0"><b>Heavy or undefined terms</b></p>${e.jargon.map((j) => `<span class="tag">${esc(j)}</span>`).join("")}` : ""}`;
+  const order = $("rOrder");
+  if (order) {
+    const inv = ladderBad(c.readers);
+    order.classList.toggle("hidden", !inv);
+    order.textContent =
+      "On this paper a less experienced reader came out ahead of a more experienced one (by more than 10 points, or two or more sections further)" +
+      (c.readers.some((x) => x.reread) ? ", even after both read it again blind" : "") +
+      ". Read this ladder with caution.";
+  }
   $("rReaders").innerHTML = c.readers
     .map((x, i) =>
       typeof x.score !== "number"
         ? `<div class="card"><h3>${AUD[i].n} · unavailable</h3><p class="err">${esc(c.errors?.[AUD[i].k] || "This reader did not return a report.")}</p></div>`
-        : `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>
+        : `<div class="card"><h3>${AUD[i].n} · ${num(x.score)}</h3>${(x.runs || []).length > 1 ? `<p class="note" style="margin-top:-6px">${x.runs.length > 3 ? `Re-read blind to check the order; readings ${x.runs.map(esc).join(", ")}, latest kept` : `Median of ${x.runs.length} separate readings (${x.runs.map(esc).join(", ")})`}</p>` : ""}
    <p><b>Takeaway:</b> ${esc(x.takeaway || "No answer.")}</p>
    <p><b>Lost at:</b> ${x.lost_section ? `Section ${esc(x.lost_section)}${x.sections ? " of " + esc(x.sections) : ""}${x.lost_name ? " (" + esc(x.lost_name) + ")" : ""}. ` : x.lost_at ? "" : "Never lost the thread."}${esc(x.lost_at || "")}</p>
    ${(x.missing || []).length ? `<p style="margin-bottom:4px"><b>Background they were missing</b></p>${x.missing.map((m) => `<span class="tag">${esc(m)}</span>`).join("")}` : ""}

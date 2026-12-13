@@ -11,6 +11,57 @@ import {
 import { prepareRequest } from "./reader.mjs";
 import { parseAgent, parsePlan, parseLesson } from "./reports.mjs";
 const roles = [...AUD.map((a) => a.k), "editor", "reviewer"];
+const num = (v) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+};
+// Ordering check, as in the website and artifact: a less expert reader should not beat a more
+// expert one by more than 10 points, or get two or more sections further.
+const lostAt = (r) =>
+  r.lost_section ? num(r.lost_section) : (Number(r.sections) || 0) + 1;
+export const outOfOrder = (lo, hi) =>
+  !!(
+    lo &&
+    hi &&
+    lo.score != null &&
+    hi.score != null &&
+    (num(lo.score) > num(hi.score) + 10 || lostAt(lo) >= lostAt(hi) + 2)
+  );
+export const ladderBad = (rd) =>
+  [
+    [0, 1],
+    [1, 2],
+    [0, 2],
+  ].some(([a, b]) => outOfOrder(rd[a], rd[b]));
+// Each reader reads three times, as separate calls; keep the reading with the median score.
+export async function readerMedian(read, n = 3) {
+  const settled = await Promise.allSettled(Array.from({ length: n }, () => read()));
+  const rs = settled
+    .filter((x) => x.status === "fulfilled" && x.value && x.value.score != null)
+    .map((x) => x.value);
+  if (!rs.length)
+    throw settled.find((x) => x.status === "rejected")?.reason ||
+      new Error("No reading came back.");
+  rs.sort((x, y) => num(x.score) - num(y.score));
+  return { ...rs[Math.floor((rs.length - 1) / 2)], runs: rs.map((x) => num(x.score)) };
+}
+// If a pair is out of order, both readers of the pair read once more, still blind; the fresh
+// pair is kept if it is in order, otherwise the originals are kept and marked as re-read.
+export async function checkOrder(rd, read) {
+  for (const [a, b] of [
+    [0, 1],
+    [1, 2],
+  ]) {
+    if (!outOfOrder(rd[a], rd[b])) continue;
+    const fresh = await Promise.all([a, b].map((i) => read(i).catch(() => null)));
+    if (fresh.every((f) => f && f.score != null) && !outOfOrder(fresh[0], fresh[1]))
+      [a, b].forEach((i, k) => {
+        rd[i] = { ...fresh[k], runs: (rd[i].runs || []).concat(num(fresh[k].score)), reread: true };
+      });
+    else [a, b].forEach((i) => (rd[i] = { ...rd[i], reread: true }));
+  }
+  return rd;
+}
 export function createAssessmentService({
   connection,
   library,
@@ -87,14 +138,16 @@ export function createAssessmentService({
           roles.map(async (role, index) => {
             emit({ kind: "panel", index, state: "run" });
             try {
-              const report = parseAgent(
-                role,
-                await call(
-                  prompts[index],
-                  index < 3 ? body.quickModel : body.standardModel,
-                  signal,
-                ),
-              );
+              const once = async () =>
+                parseAgent(
+                  role,
+                  await call(
+                    prompts[index],
+                    index < 3 ? body.quickModel : body.standardModel,
+                    signal,
+                  ),
+                );
+              const report = index < 3 ? await readerMedian(once) : await once();
               emit({ kind: "panel", index, state: "done", report });
               return report;
             } catch (e) {
@@ -107,7 +160,14 @@ export function createAssessmentService({
         signal.throwIfAborted();
         if (results.every((r) => !r))
           throw new Error("No agent answered. " + Object.values(errors)[0]);
-        const [student, faculty, expert, ed, rev] = results;
+        const [, , , ed, rev] = results;
+        const rd = results.slice(0, 3);
+        if (rd.every((r) => r))
+          await checkOrder(rd, async (i) =>
+            parseAgent(roles[i], await call(prompts[i], body.quickModel, signal)),
+          );
+        signal.throwIfAborted();
+        const [student, faculty, expert] = rd;
         const entry = {
           version: 2,
           id: randomUUID(),

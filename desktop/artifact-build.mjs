@@ -19,7 +19,7 @@ export async function prepareArtifact() {
     );
   // Keep the source artifact intact; the desktop app uses only My library.
   html = html
-    .replace('<a href="#ledger" data-nav="ledger">Ledger</a>', "")
+    .replace('<a href="#ledger" data-nav="ledger">Privacy</a>', "")
     .replace(/<section class="band" data-v="ledger"[\s\S]*?<\/section>\n/, "")
     .replace(/    <label class="chk">[\s\S]*?<\/label>\n/, "")
     .replace(/    <div><h3>The ledger<\/h3>[\s\S]*?<\/div>\n/, "");
@@ -29,8 +29,12 @@ export async function prepareArtifact() {
       "Text is extracted on your computer; scanned PDFs need the Text tab. Connect ChatGPT above: the agents run on your own subscription.",
     ],
     [
-      "Only the title, field, date and scores go into the ledger. The paper's text stays in your browser and is sent only to Claude to run the panel.",
-      "Paper text is sent to OpenAI to run the panel. Reports, lectures and a short paper excerpt are saved in My library on this computer. Nothing is published to other users.",
+      "<b>Private by design.</b> The paper's text goes from your browser to Claude, on your own Claude account, to run the panel. Nothing about it is shared: the only public number is how many times Analyse has been pressed. Your reports, with the opening of each paper that the lectures need, are kept in your own private library, which only you can see.",
+      "<b>Private by design.</b> The paper's text goes from this computer to OpenAI, on your own ChatGPT plan, to run the panel. Reports, lectures and a short paper excerpt are saved in My library on this computer. Nothing is published to other users.",
+    ],
+    [
+      "<div><h3>Privacy and the counter</h3><p>The only shared number is how many times Analyse has been pressed. Nothing about your paper is shared; your reports stay in your own private library.</p></div>",
+      "<div><h3>Privacy</h3><p>Nothing about your paper is shared. The agents run on your own ChatGPT plan, and your reports stay in My library on this computer.</p></div>",
     ],
     [
       "The three readers use Claude's faster model and never see each other's notes or the reviewer's report; the editor and reviewer use the standard model.",
@@ -50,7 +54,7 @@ export async function prepareArtifact() {
     ["opens a new tab.", "opens a lecture page in this app."],
     ["saved in your browser.", "saved on your computer."],
     ["The readers are Claude playing", "The readers are AI models playing"],
-    ["papers analysed so far", "papers saved here"],
+    ['<span class="pill" title="A plain count of presses. Papers are not kept on any shared store."><b id="sN">–</b> times Analyse was pressed', '<span class="pill" title="Reports saved on this computer"><b id="sN">–</b> papers saved here'],
   ];
   for (const [from, to] of replacements) {
     if (!html.includes(from))
