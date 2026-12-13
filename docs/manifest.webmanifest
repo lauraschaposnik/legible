@@ -1,0 +1,13 @@
+{
+  "name": "Legible: who can read this paper?",
+  "short_name": "Legible",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#4a0d19",
+  "theme_color": "#4a0d19",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
